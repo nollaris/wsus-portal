@@ -1,22 +1,7 @@
 "use client";
 
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from "recharts";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChartContainer,
   ChartTooltip,
@@ -71,7 +56,8 @@ export function DashboardCharts({
         <CardHeader>
           <CardTitle>Client Patch Installation States</CardTitle>
           <CardDescription>
-            Distribution across {stateData.reduce((a, b) => a + b.count, 0).toLocaleString()} client-patch records
+            Distribution across {stateData.reduce((a, b) => a + b.count, 0).toLocaleString()}{" "}
+            client-patch records
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -105,7 +91,8 @@ export function DashboardCharts({
         <CardHeader>
           <CardTitle>Patch Inventory by MSRC Severity</CardTitle>
           <CardDescription>
-            Breakdown of {severityData.reduce((a, b) => a + b.count, 0).toLocaleString()} catalog updates
+            Breakdown of {severityData.reduce((a, b) => a + b.count, 0).toLocaleString()} catalog
+            updates
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-center">
@@ -135,8 +122,7 @@ export function DashboardCharts({
                 <span
                   className="h-2.5 w-2.5 rounded-full"
                   style={{
-                    backgroundColor:
-                      SEVERITY_COLORS[s.severity] || "hsl(215, 16%, 57%)",
+                    backgroundColor: SEVERITY_COLORS[s.severity] || "hsl(215, 16%, 57%)",
                   }}
                 />
                 <span className="font-medium text-foreground">{s.severity}:</span>

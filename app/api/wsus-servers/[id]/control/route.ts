@@ -19,10 +19,7 @@ async function getAdminServer(context: RouteContext) {
   }
   if (!canControlWsus(session.role)) {
     return {
-      response: NextResponse.json(
-        { error: "Forbidden: Admin access required." },
-        { status: 403 }
-      ),
+      response: NextResponse.json({ error: "Forbidden: Admin access required." }, { status: 403 }),
     };
   }
 
@@ -136,7 +133,11 @@ export async function POST(request: Request, context: RouteContext) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(groupId)) {
       return NextResponse.json({ error: "Invalid targetGroupId." }, { status: 400 });
     }
-    if (typeof revisionNumber !== "number" || !Number.isInteger(revisionNumber) || revisionNumber < 1) {
+    if (
+      typeof revisionNumber !== "number" ||
+      !Number.isInteger(revisionNumber) ||
+      revisionNumber < 1
+    ) {
       return NextResponse.json({ error: "Invalid revisionNumber." }, { status: 400 });
     }
     path = `/updates/${encodeURIComponent(updateId)}/approvals`;

@@ -46,14 +46,10 @@ export function computeDeviceCompliance(counts: {
   unknown: number;
 }) {
   const compliantCount = counts.installed + (counts.notApplicable ?? 0);
-  const applicable =
-    compliantCount + counts.pending + counts.failed + counts.unknown;
+  const applicable = compliantCount + counts.pending + counts.failed + counts.unknown;
   const score = applicable > 0 ? (compliantCount / applicable) * 100 : 0;
   const isFullyCompliant =
-    applicable > 0 &&
-    counts.pending === 0 &&
-    counts.failed === 0 &&
-    counts.unknown === 0;
+    applicable > 0 && counts.pending === 0 && counts.failed === 0 && counts.unknown === 0;
 
   return { applicable, score, isFullyCompliant };
 }
@@ -110,9 +106,7 @@ const WIN_SERVER_BUILD_MAP: Record<number, string> = {
 };
 
 function parseOsFromPatchTitle(title: string): string | null {
-  const clientMatch = title.match(
-    /\b(Windows\s+(?:10|11))\s*,?\s*version\s+([A-Za-z0-9]+)/i
-  );
+  const clientMatch = title.match(/\b(Windows\s+(?:10|11))\s*,?\s*version\s+([A-Za-z0-9]+)/i);
   if (clientMatch) {
     const osName = clientMatch[1].replace(/\s+/g, " ");
     const ver = clientMatch[2].toUpperCase();
@@ -129,9 +123,7 @@ function parseOsFromPatchTitle(title: string): string | null {
     return `Windows Server version ${ver}`;
   }
 
-  const serverMatch = title.match(
-    /\b(Windows\s+Server\s+\d{4})(?:\s*\((\d{4}|[0-9]{2}H[12])\))?/i
-  );
+  const serverMatch = title.match(/\b(Windows\s+Server\s+\d{4})(?:\s*\((\d{4}|[0-9]{2}H[12])\))?/i);
   if (serverMatch) {
     const base = serverMatch[1].replace(/\s+/g, " ");
     return serverMatch[2] ? `${base} (${serverMatch[2].toUpperCase()})` : base;
@@ -140,10 +132,7 @@ function parseOsFromPatchTitle(title: string): string | null {
   return null;
 }
 
-function parseOsFromBuild(
-  osVersion: string | null | undefined,
-  isServer: boolean
-): string | null {
+function parseOsFromBuild(osVersion: string | null | undefined, isServer: boolean): string | null {
   if (!osVersion) return null;
   const parts = osVersion.trim().split(".");
   if (parts.length < 3) return null;

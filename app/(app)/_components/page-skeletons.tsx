@@ -75,17 +75,14 @@ export function FilterBarSkeleton({ filterCount = 3 }: { filterCount?: number })
   );
 }
 
-export function TableSkeleton({
-  columns = 5,
-  rows = 8,
-}: {
-  columns?: number;
-  rows?: number;
-}) {
+export function TableSkeleton({ columns = 5, rows = 8 }: { columns?: number; rows?: number }) {
   return (
     <div className="rounded-md border bg-background overflow-hidden">
       <div className="border-b px-4 py-3">
-        <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+        <div
+          className="grid gap-4"
+          style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+        >
           {Array.from({ length: columns }).map((_, idx) => (
             <Skeleton key={idx} className="h-4 w-20" />
           ))}
@@ -99,10 +96,7 @@ export function TableSkeleton({
             style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
           >
             {Array.from({ length: columns }).map((_, colIdx) => (
-              <Skeleton
-                key={colIdx}
-                className={colIdx === 0 ? "h-4 w-4/5" : "h-4 w-3/5"}
-              />
+              <Skeleton key={colIdx} className={colIdx === 0 ? "h-4 w-4/5" : "h-4 w-3/5"} />
             ))}
           </div>
         ))}
@@ -111,13 +105,7 @@ export function TableSkeleton({
   );
 }
 
-export function TableCardSkeleton({
-  columns = 3,
-  rows = 5,
-}: {
-  columns?: number;
-  rows?: number;
-}) {
+export function TableCardSkeleton({ columns = 3, rows = 5 }: { columns?: number; rows?: number }) {
   return (
     <Card>
       <CardHeader className="space-y-2">

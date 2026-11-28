@@ -11,8 +11,7 @@ export interface SessionPayload {
 }
 
 function getSecretKey(): Uint8Array {
-  const secret =
-    process.env.AUTH_SECRET || "wsus-portal-super-secret-jwt-key-2026-fallback";
+  const secret = process.env.AUTH_SECRET || "wsus-portal-super-secret-jwt-key-2026-fallback";
   return new TextEncoder().encode(secret);
 }
 
@@ -28,9 +27,7 @@ export async function signSessionToken(payload: SessionPayload): Promise<string>
     .sign(getSecretKey());
 }
 
-export async function verifySessionToken(
-  token: string
-): Promise<SessionPayload | null> {
+export async function verifySessionToken(token: string): Promise<SessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, getSecretKey());
     if (

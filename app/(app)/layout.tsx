@@ -5,11 +5,7 @@ import { AppShell } from "./_components/app-shell";
 
 export const instant = false;
 
-export default async function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await getSession();
   if (!session) {
     redirect("/login");

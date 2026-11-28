@@ -39,18 +39,13 @@ export default async function SyncPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">
-          Synchronization &amp; Servers
-        </h1>
+        <h1 className="text-3xl font-bold tracking-tight">Synchronization &amp; Servers</h1>
         <p className="text-muted-foreground">
           Manage WSUS server API endpoints and pull live synchronization data.
         </p>
       </div>
 
-      <WsusServersManager
-        initialServers={serializedServers}
-        userRole={session?.role ?? "viewer"}
-      />
+      <WsusServersManager initialServers={serializedServers} userRole={session?.role ?? "viewer"} />
     </div>
   );
 }

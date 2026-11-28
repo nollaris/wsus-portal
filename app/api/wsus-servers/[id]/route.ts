@@ -4,19 +4,13 @@ import { getSession } from "@/lib/auth";
 import { canManageServers } from "@/lib/rbac";
 import { recordUserAction } from "@/lib/user-action-log";
 
-export async function PATCH(
-  request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!canManageServers(session.role)) {
-    return NextResponse.json(
-      { error: "Forbidden: Admin access required." },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: "Forbidden: Admin access required." }, { status: 403 });
   }
 
   const { id } = await context.params;
@@ -35,20 +29,14 @@ export async function PATCH(
     try {
       new URL(normalizedUrl);
     } catch {
-      return NextResponse.json(
-        { error: "Base URL must be a valid URL." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Base URL must be a valid URL." }, { status: 400 });
     }
     data.baseUrl = normalizedUrl;
   }
   if (typeof body?.apiKey === "string") {
     const trimmedKey = body.apiKey.trim();
     if (!trimmedKey) {
-      return NextResponse.json(
-        { error: "API Key cannot be empty." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "API Key cannot be empty." }, { status: 400 });
     }
     data.apiKey = trimmedKey;
   }
@@ -57,10 +45,7 @@ export async function PATCH(
   }
 
   if (Object.keys(data).length === 0) {
-    return NextResponse.json(
-      { error: "No valid fields provided to update." },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "No valid fields provided to update." }, { status: 400 });
   }
 
   const updated = await prisma.wsusServer.update({
@@ -89,19 +74,13 @@ export async function PATCH(
   return NextResponse.json({ server: updated });
 }
 
-export async function DELETE(
-  _request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!canManageServers(session.role)) {
-    return NextResponse.json(
-      { error: "Forbidden: Admin access required." },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: "Forbidden: Admin access required." }, { status: 403 });
   }
 
   const { id } = await context.params;

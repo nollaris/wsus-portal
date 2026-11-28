@@ -45,11 +45,7 @@ const SEVERITY_BADGE: Record<string, string> = {
   Unspecified: "bg-muted text-muted-foreground",
 };
 
-export default async function PatchDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function PatchDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const updateId = decodeURIComponent(id);
 
@@ -111,16 +107,14 @@ export default async function PatchDetailPage({
               {serverNames.length > 0 ? (
                 <span className="font-mono text-xs">
                   {" "}
-                  &middot; {serverNames.length === 1 ? "Server" : "Servers"}: {serverNames.join(", ")}
+                  &middot; {serverNames.length === 1 ? "Server" : "Servers"}:{" "}
+                  {serverNames.join(", ")}
                 </span>
               ) : null}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant="secondary"
-              className={SEVERITY_BADGE[patch.msrcSeverity] || ""}
-            >
+            <Badge variant="secondary" className={SEVERITY_BADGE[patch.msrcSeverity] || ""}>
               {patch.msrcSeverity}
             </Badge>
             {patch.isApproved && (
@@ -141,13 +135,9 @@ export default async function PatchDetailPage({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-medium text-muted-foreground">
-              Products
-            </CardTitle>
+            <CardTitle className="text-xs font-medium text-muted-foreground">Products</CardTitle>
           </CardHeader>
-          <CardContent className="text-sm font-medium">
-            {patch.products || "-"}
-          </CardContent>
+          <CardContent className="text-sm font-medium">{patch.products || "-"}</CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
@@ -194,9 +184,7 @@ export default async function PatchDetailPage({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">
-            WSUS Servers ({serverEntries.length})
-          </CardTitle>
+          <CardTitle className="text-base">WSUS Servers ({serverEntries.length})</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="rounded-md border bg-background">
@@ -212,10 +200,7 @@ export default async function PatchDetailPage({
               <TableBody>
                 {serverEntries.length === 0 ? (
                   <TableRow>
-                    <TableCell
-                      colSpan={4}
-                      className="h-16 text-center text-muted-foreground"
-                    >
+                    <TableCell colSpan={4} className="h-16 text-center text-muted-foreground">
                       No server records for this patch.
                     </TableCell>
                   </TableRow>
@@ -225,16 +210,17 @@ export default async function PatchDetailPage({
                       <TableCell className="font-mono text-xs font-medium">
                         {s.serverName || "-"}
                       </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        Rev {s.revisionNumber}
-                      </TableCell>
+                      <TableCell className="font-mono text-xs">Rev {s.revisionNumber}</TableCell>
                       <TableCell className="font-mono text-xs">
                         {formatBangkokTimestamp(s.arrivalDate)}
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex flex-wrap justify-end gap-1">
                           {s.isApproved && (
-                            <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-700">
+                            <Badge
+                              variant="secondary"
+                              className="bg-emerald-500/15 text-emerald-700"
+                            >
                               Approved
                             </Badge>
                           )}

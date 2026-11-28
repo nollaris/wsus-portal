@@ -29,9 +29,7 @@ function isBetterPatchCandidate<T extends PatchInventoryCandidate>(
  * Deduplicates WSUS patch inventory rows by `updateId` and normalized `title`
  * (case-insensitive), keeping the latest/approved revision.
  */
-export function dedupePatchInventory<T extends PatchInventoryCandidate>(
-  items: T[]
-): T[] {
+export function dedupePatchInventory<T extends PatchInventoryCandidate>(items: T[]): T[] {
   const byUpdateId = new Map<string, T>();
   for (const item of items) {
     const idKey = item.updateId.trim().toLowerCase();

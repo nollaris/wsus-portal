@@ -3,11 +3,7 @@ import { getSession } from "@/lib/auth";
 import { canControlWsus } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
 import { recordUserAction } from "@/lib/user-action-log";
-import {
-  callWsusApi,
-  type WsusGroupDetail,
-  type WsusUpdateDetail,
-} from "@/lib/wsus-control-api";
+import { callWsusApi, type WsusGroupDetail, type WsusUpdateDetail } from "@/lib/wsus-control-api";
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -15,10 +11,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!canControlWsus(session.role)) {
-    return NextResponse.json(
-      { error: "Forbidden: Admin access required." },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: "Forbidden: Admin access required." }, { status: 403 });
   }
 
   const url = new URL(request.url);
@@ -43,10 +36,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!canControlWsus(session.role)) {
-    return NextResponse.json(
-      { error: "Forbidden: Admin access required." },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: "Forbidden: Admin access required." }, { status: 403 });
   }
 
   let body: Record<string, unknown>;
@@ -69,16 +59,30 @@ export async function POST(request: Request) {
   if (typeof serverId !== "number" || !Number.isInteger(serverId) || serverId <= 0) {
     return NextResponse.json({ error: "Invalid serverId." }, { status: 400 });
   }
-  if (typeof updateId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(updateId)) {
+  if (
+    typeof updateId !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(updateId)
+  ) {
     return NextResponse.json({ error: "Invalid updateId." }, { status: 400 });
   }
-  if (typeof revisionNumber !== "number" || !Number.isInteger(revisionNumber) || revisionNumber < 1) {
+  if (
+    typeof revisionNumber !== "number" ||
+    !Number.isInteger(revisionNumber) ||
+    revisionNumber < 1
+  ) {
     return NextResponse.json({ error: "Invalid revisionNumber." }, { status: 400 });
   }
-  if (typeof targetGroupId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetGroupId)) {
+  if (
+    typeof targetGroupId !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetGroupId)
+  ) {
     return NextResponse.json({ error: "Invalid targetGroupId." }, { status: 400 });
   }
-  if (!scheduledAt || !Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() < Date.now() + 30_000) {
+  if (
+    !scheduledAt ||
+    !Number.isFinite(scheduledAt.getTime()) ||
+    scheduledAt.getTime() < Date.now() + 30_000
+  ) {
     return NextResponse.json(
       { error: "scheduledAt must be at least 30 seconds in the future." },
       { status: 400 }
@@ -136,7 +140,8 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ schedule }, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not validate WSUS approval target.";
+    const message =
+      error instanceof Error ? error.message : "Could not validate WSUS approval target.";
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

@@ -2,13 +2,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { dedupePatchInventory } from "@/lib/patch-dedupe";
 
-export const SYNC_SCOPES = [
-  "all",
-  "computers",
-  "updates",
-  "sync",
-  "client-patches",
-] as const;
+export const SYNC_SCOPES = ["all", "computers", "updates", "sync", "client-patches"] as const;
 export type SyncScope = (typeof SYNC_SCOPES)[number];
 
 const DEFAULT_MAX_RETRIES = 3;
@@ -102,10 +96,7 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 export function isValidSyncScope(value: unknown): value is SyncScope {
-  return (
-    typeof value === "string" &&
-    (SYNC_SCOPES as readonly string[]).includes(value)
-  );
+  return typeof value === "string" && (SYNC_SCOPES as readonly string[]).includes(value);
 }
 
 const globalForSync = globalThis as unknown as {
@@ -196,10 +187,7 @@ class AdaptiveConcurrencyLimiter {
 
   recordSuccess() {
     this.consecutiveSuccesses++;
-    if (
-      this.currentLimit < this.maxLimit &&
-      this.consecutiveSuccesses >= this.currentLimit
-    ) {
+    if (this.currentLimit < this.maxLimit && this.consecutiveSuccesses >= this.currentLimit) {
       this.currentLimit++;
       this.consecutiveSuccesses = 0;
       this.drainWaiters();
@@ -357,8 +345,7 @@ export function formatPartialSyncMessage(
     .slice(0, 3)
     .map((f) => `${f.fullDomainName} (${f.error})`)
     .join("; ");
-  const more =
-    failedComputers.length > 3 ? ` +${failedComputers.length - 3} more` : "";
+  const more = failedComputers.length > 3 ? ` +${failedComputers.length - 3} more` : "";
   return `Partial sync: failed ${failedComputers.length}/${totalCount} computers (${sample}${more})`;
 }
 
@@ -414,9 +401,7 @@ async function fetchFromWsusOnce<T>(
     };
 
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
-    const combinedSignal = signal
-      ? AbortSignal.any([timeoutSignal, signal])
-      : timeoutSignal;
+    const combinedSignal = signal ? AbortSignal.any([timeoutSignal, signal]) : timeoutSignal;
 
     let res: Response;
     try {
@@ -443,15 +428,12 @@ async function fetchFromWsusOnce<T>(
       if (retryable) {
         limiter.recordBackpressure();
       }
-      throw new WsusApiError(
-        json?.error?.message ?? `WSUS API returned HTTP ${res.status}`,
-        {
-          status: res.status,
-          code,
-          retryable,
-          retryAfterMs,
-        }
-      );
+      throw new WsusApiError(json?.error?.message ?? `WSUS API returned HTTP ${res.status}`, {
+        status: res.status,
+        code,
+        retryable,
+        retryAfterMs,
+      });
     }
 
     limiter.recordSuccess();
@@ -499,10 +481,7 @@ export async function fetchFromWsus<T>(
   throw lastError;
 }
 
-export async function testWsusServerConnection(server: {
-  baseUrl: string;
-  apiKey: string;
-}) {
+export async function testWsusServerConnection(server: { baseUrl: string; apiKey: string }) {
   let healthData: {
     status: string;
     serverId?: string;
@@ -514,13 +493,10 @@ export async function testWsusServerConnection(server: {
   };
 
   try {
-    const healthRes = await fetchFromWsus<typeof healthData>(
-      server,
-      "/health",
-      15000,
-      undefined,
-      { maxRetries: 1, maxConcurrency: 1 }
-    );
+    const healthRes = await fetchFromWsus<typeof healthData>(server, "/health", 15000, undefined, {
+      maxRetries: 1,
+      maxConcurrency: 1,
+    });
     healthData = healthRes.data;
   } catch (err) {
     const detail = err instanceof Error ? err.message : "Connection failed";
@@ -528,13 +504,10 @@ export async function testWsusServerConnection(server: {
   }
 
   try {
-    await fetchFromWsus<unknown>(
-      server,
-      "/summary",
-      30000,
-      undefined,
-      { maxRetries: 1, maxConcurrency: 1 }
-    );
+    await fetchFromWsus<unknown>(server, "/summary", 30000, undefined, {
+      maxRetries: 1,
+      maxConcurrency: 1,
+    });
   } catch (err) {
     if (err instanceof WsusApiError) {
       if (err.status === 401) {
@@ -596,9 +569,7 @@ async function fetchAllPages<T>(
   }
 ): Promise<T[]> {
   const effectivePageSize =
-    options.maxItems !== null
-      ? Math.min(options.pageSize, options.maxItems)
-      : options.pageSize;
+    options.maxItems !== null ? Math.min(options.pageSize, options.maxItems) : options.pageSize;
   const sep = resourcePath.includes("?") ? "&" : "?";
   const firstRes = await fetchFromWsus<T[]>(
     server,
@@ -615,19 +586,14 @@ async function fetchAllPages<T>(
 
   const totalPages = firstRes.meta?.pagination?.totalPages ?? 1;
   const maxPagesAllowed =
-    options.maxItems !== null
-      ? Math.ceil(options.maxItems / effectivePageSize)
-      : totalPages;
+    options.maxItems !== null ? Math.ceil(options.maxItems / effectivePageSize) : totalPages;
   const pagesToFetch = Math.min(totalPages, maxPagesAllowed);
 
   if (pagesToFetch <= 1) {
     return items;
   }
 
-  const remainingPages = Array.from(
-    { length: pagesToFetch - 1 },
-    (_, i) => i + 2
-  );
+  const remainingPages = Array.from({ length: pagesToFetch - 1 }, (_, i) => i + 2);
   const pageResults = await mapWithConcurrency(
     remainingPages,
     options.concurrency,
@@ -668,9 +634,7 @@ export async function fetchComputerDetailsInBatches(
   }
 ): Promise<ComputerDetailBatchResult> {
   const targetComputers =
-    options.maxComputers !== null
-      ? computers.slice(0, options.maxComputers)
-      : computers;
+    options.maxComputers !== null ? computers.slice(0, options.maxComputers) : computers;
   const query = options.includeInstalled ? "" : "?includeInstalled=false";
 
   const details: RemoteComputerDetail[] = [];
@@ -745,13 +709,10 @@ async function warmUpWsusSnapshot(
   timeoutMs: number,
   signal?: AbortSignal
 ): Promise<void> {
-  await fetchFromWsus<unknown>(
-    server,
-    "/summary",
-    timeoutMs,
-    signal,
-    { maxRetries: DEFAULT_MAX_RETRIES, maxConcurrency: 1 }
-  );
+  await fetchFromWsus<unknown>(server, "/summary", timeoutMs, signal, {
+    maxRetries: DEFAULT_MAX_RETRIES,
+    maxConcurrency: 1,
+  });
 }
 
 export async function syncWsusServerById(
@@ -852,10 +813,7 @@ export async function syncWsusServerById(
           signal,
         });
 
-        if (
-          computerDetailsResult.totalCount > 0 &&
-          computerDetailsResult.details.length === 0
-        ) {
+        if (computerDetailsResult.totalCount > 0 && computerDetailsResult.details.length === 0) {
           const sampleErr = computerDetailsResult.failedComputers[0]?.error ?? "Unknown error";
           throw new Error(
             `All ${computerDetailsResult.totalCount} computer detail requests failed (e.g. ${sampleErr})`
@@ -918,10 +876,7 @@ export async function syncWsusServerById(
 
     if (bulkClientPatches !== null) {
       for (const row of bulkClientPatches) {
-        if (
-          limits.skipInstalledClientPatches &&
-          row.installationState === "Installed"
-        ) {
+        if (limits.skipInstalledClientPatches && row.installationState === "Installed") {
           continue;
         }
         clientPatchRows.push({
@@ -936,8 +891,7 @@ export async function syncWsusServerById(
           classification: row.classification ?? "Other",
           installationState: row.installationState,
           approvalAction:
-            updateApprovalMap.get(`${row.updateId}:${row.revisionNumber}`) ??
-            "Unknown",
+            updateApprovalMap.get(`${row.updateId}:${row.revisionNumber}`) ?? "Unknown",
           approvalTargetGroupId: "",
           errorCode: row.errorCode ?? null,
           errorMessage: row.errorMessage ?? null,
@@ -966,8 +920,7 @@ export async function syncWsusServerById(
             classification: upd.classification ?? "Other",
             installationState: upd.installationState,
             approvalAction:
-              updateApprovalMap.get(`${upd.updateId}:${upd.revisionNumber}`) ??
-              "Unknown",
+              updateApprovalMap.get(`${upd.updateId}:${upd.revisionNumber}`) ?? "Unknown",
             approvalTargetGroupId: "",
             errorCode: upd.errorCode ?? null,
             errorMessage: upd.errorMessage ?? null,
@@ -1011,7 +964,10 @@ export async function syncWsusServerById(
           if (!title) continue;
           const key = title.toLowerCase();
           const existing = productDates.get(key);
-          if (!existing || (arrivalDate && (!existing.arrivalDate || arrivalDate > existing.arrivalDate))) {
+          if (
+            !existing ||
+            (arrivalDate && (!existing.arrivalDate || arrivalDate > existing.arrivalDate))
+          ) {
             productDates.set(key, { title, arrivalDate });
           }
         }
@@ -1019,7 +975,10 @@ export async function syncWsusServerById(
         const classTitle = (u.classification ?? "").trim() || "Other";
         const classKey = classTitle.toLowerCase();
         const existingClass = classificationDates.get(classKey);
-        if (!existingClass || (arrivalDate && (!existingClass.arrivalDate || arrivalDate > existingClass.arrivalDate))) {
+        if (
+          !existingClass ||
+          (arrivalDate && (!existingClass.arrivalDate || arrivalDate > existingClass.arrivalDate))
+        ) {
           classificationDates.set(classKey, { title: classTitle, arrivalDate });
         }
       }
@@ -1043,9 +1002,7 @@ export async function syncWsusServerById(
                 model: c.model ?? null,
                 processorArchitecture: c.processorArchitecture ?? null,
                 biosVersion: c.biosVersion ?? null,
-                biosReleaseDate: c.biosReleaseDateUtc
-                  ? new Date(c.biosReleaseDateUtc)
-                  : null,
+                biosReleaseDate: c.biosReleaseDateUtc ? new Date(c.biosReleaseDateUtc) : null,
                 firmwareVersion: c.firmwareVersion ?? null,
                 mobileOperator: c.mobileOperator ?? null,
                 clientVersion: c.clientVersion ?? "",
@@ -1109,85 +1066,85 @@ export async function syncWsusServerById(
           }
         }
 
-      // 3. Upsert SynchronizationSetting
-      if (syncOverview && syncRes) {
-        const s = syncRes.data.settings;
-        if (s) {
-          const perDay = s.numberOfSynchronizationsPerDay || 1;
-          await tx.synchronizationSetting.upsert({
-            where: { serverName },
-            create: {
-              serverName,
-              synchronizeAutomatically: Boolean(s.synchronizeAutomatically),
-              synchronizationTimeUtc: s.synchronizationTimeOfDayUtc ?? "00:00:00",
-              synchronizationTimeLocal: s.synchronizationTimeOfDayUtc ?? "00:00:00",
-              syncPerDay: perDay,
-              intervalHours: Math.max(1, Math.round(24 / perDay)),
-              lastModifiedBy: "WSUS API Sync",
-              lastModifiedTime: new Date(),
-            },
-            update: {
-              synchronizeAutomatically: Boolean(s.synchronizeAutomatically),
-              synchronizationTimeUtc: s.synchronizationTimeOfDayUtc ?? "00:00:00",
-              synchronizationTimeLocal: s.synchronizationTimeOfDayUtc ?? "00:00:00",
-              syncPerDay: perDay,
-              intervalHours: Math.max(1, Math.round(24 / perDay)),
-              lastModifiedBy: "WSUS API Sync",
-              lastModifiedTime: new Date(),
-            },
-          });
-        }
-      }
-
-      // 4. Replace ClientPatchStatus for this server (preserve failed computers on partial sync)
-      if (syncClientPatches) {
-        if (bulkClientPatches !== null || computerDetailsResult.failedComputers.length === 0) {
-          await tx.clientPatchStatus.deleteMany({ where: { serverName } });
-        } else if (succeededComputerIds.length > 0) {
-          const deleteChunkSize = 1000;
-          for (let i = 0; i < succeededComputerIds.length; i += deleteChunkSize) {
-            await tx.clientPatchStatus.deleteMany({
-              where: {
+        // 3. Upsert SynchronizationSetting
+        if (syncOverview && syncRes) {
+          const s = syncRes.data.settings;
+          if (s) {
+            const perDay = s.numberOfSynchronizationsPerDay || 1;
+            await tx.synchronizationSetting.upsert({
+              where: { serverName },
+              create: {
                 serverName,
-                computerTargetId: {
-                  in: succeededComputerIds.slice(i, i + deleteChunkSize),
-                },
+                synchronizeAutomatically: Boolean(s.synchronizeAutomatically),
+                synchronizationTimeUtc: s.synchronizationTimeOfDayUtc ?? "00:00:00",
+                synchronizationTimeLocal: s.synchronizationTimeOfDayUtc ?? "00:00:00",
+                syncPerDay: perDay,
+                intervalHours: Math.max(1, Math.round(24 / perDay)),
+                lastModifiedBy: "WSUS API Sync",
+                lastModifiedTime: new Date(),
+              },
+              update: {
+                synchronizeAutomatically: Boolean(s.synchronizeAutomatically),
+                synchronizationTimeUtc: s.synchronizationTimeOfDayUtc ?? "00:00:00",
+                synchronizationTimeLocal: s.synchronizationTimeOfDayUtc ?? "00:00:00",
+                syncPerDay: perDay,
+                intervalHours: Math.max(1, Math.round(24 / perDay)),
+                lastModifiedBy: "WSUS API Sync",
+                lastModifiedTime: new Date(),
               },
             });
           }
         }
 
-        const chunkSize = 2500;
-        for (let i = 0; i < clientPatchRows.length; i += chunkSize) {
-          await tx.clientPatchStatus.createMany({
-            data: clientPatchRows.slice(i, i + chunkSize),
-          });
-        }
-      }
+        // 4. Replace ClientPatchStatus for this server (preserve failed computers on partial sync)
+        if (syncClientPatches) {
+          if (bulkClientPatches !== null || computerDetailsResult.failedComputers.length === 0) {
+            await tx.clientPatchStatus.deleteMany({ where: { serverName } });
+          } else if (succeededComputerIds.length > 0) {
+            const deleteChunkSize = 1000;
+            for (let i = 0; i < succeededComputerIds.length; i += deleteChunkSize) {
+              await tx.clientPatchStatus.deleteMany({
+                where: {
+                  serverName,
+                  computerTargetId: {
+                    in: succeededComputerIds.slice(i, i + deleteChunkSize),
+                  },
+                },
+              });
+            }
+          }
 
-      // 5. Replace SynchronizationHistory for this server
-      if (syncOverview && syncRes) {
-        const history = syncRes.data.history ?? [];
-        await tx.synchronizationHistory.deleteMany({ where: { serverName } });
-        if (history.length > 0) {
-          await tx.synchronizationHistory.createMany({
-            data: history.map((h) => ({
-              serverName,
-              synchronizationId: h.synchronizationId,
-              startTime: h.startTimeUtc ? new Date(h.startTimeUtc) : null,
-              endTime: h.endTimeUtc ? new Date(h.endTimeUtc) : null,
-              result: h.result ?? "Unknown",
-              startedManually: Boolean(h.startedManually),
-              updateErrors:
-                h.updateErrorsCount && h.updateErrorsCount > 0
-                  ? `${h.updateErrorsCount} error(s)`
-                  : null,
-              error: h.error ?? null,
-              errorText: h.errorText ?? null,
-            })),
-          });
+          const chunkSize = 2500;
+          for (let i = 0; i < clientPatchRows.length; i += chunkSize) {
+            await tx.clientPatchStatus.createMany({
+              data: clientPatchRows.slice(i, i + chunkSize),
+            });
+          }
         }
-      }
+
+        // 5. Replace SynchronizationHistory for this server
+        if (syncOverview && syncRes) {
+          const history = syncRes.data.history ?? [];
+          await tx.synchronizationHistory.deleteMany({ where: { serverName } });
+          if (history.length > 0) {
+            await tx.synchronizationHistory.createMany({
+              data: history.map((h) => ({
+                serverName,
+                synchronizationId: h.synchronizationId,
+                startTime: h.startTimeUtc ? new Date(h.startTimeUtc) : null,
+                endTime: h.endTimeUtc ? new Date(h.endTimeUtc) : null,
+                result: h.result ?? "Unknown",
+                startedManually: Boolean(h.startedManually),
+                updateErrors:
+                  h.updateErrorsCount && h.updateErrorsCount > 0
+                    ? `${h.updateErrorsCount} error(s)`
+                    : null,
+                error: h.error ?? null,
+                errorText: h.errorText ?? null,
+              })),
+            });
+          }
+        }
       },
       { maxWait: 10000, timeout: 120000 }
     );
@@ -1224,9 +1181,7 @@ export async function syncWsusServerById(
       durationMs: Date.now() - startedAt,
     };
   } catch (err) {
-    const isCancelled =
-      signal?.aborted ||
-      (err instanceof Error && err.name === "AbortError");
+    const isCancelled = signal?.aborted || (err instanceof Error && err.name === "AbortError");
     const isTimeout =
       err instanceof Error &&
       (err.name === "TimeoutError" || /timed?\s*out|timeout/i.test(err.message));
@@ -1234,9 +1189,9 @@ export async function syncWsusServerById(
       ? "Sync cancelled by user"
       : isTimeout
         ? `WSUS API request timed out after ${Math.round(limits.requestTimeoutMs / 1000)} seconds. This is a response-timeout, not an API-key rejection. Check WSUS/network responsiveness or adjust the request timeout.`
-      : err instanceof Error
-        ? err.message
-        : "Sync failed";
+        : err instanceof Error
+          ? err.message
+          : "Sync failed";
     await prisma.wsusServer.update({
       where: { id: server.id },
       data: {
@@ -1292,9 +1247,7 @@ export async function startBackgroundSync(
 
 export async function cancelBackgroundSync(serverIds?: number[]) {
   const targets =
-    serverIds && serverIds.length > 0
-      ? serverIds
-      : Array.from(activeWsusSyncs.keys());
+    serverIds && serverIds.length > 0 ? serverIds : Array.from(activeWsusSyncs.keys());
 
   const cancelledIds: number[] = [];
   for (const id of targets) {

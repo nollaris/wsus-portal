@@ -41,10 +41,7 @@ export async function proxy(request: NextRequest) {
     ADMIN_API_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`)) &&
     !canManageUsers(session.role)
   ) {
-    return NextResponse.json(
-      { error: "Forbidden: Admin access required." },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: "Forbidden: Admin access required." }, { status: 403 });
   }
 
   if (

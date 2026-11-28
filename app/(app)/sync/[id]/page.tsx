@@ -21,13 +21,7 @@ import { SyncHistoryTable } from "./_components/sync-history-table";
 import { WsusServerControl } from "./_components/wsus-server-control";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const instant = false;
 
@@ -54,11 +48,7 @@ export async function generateMetadata({
   };
 }
 
-export default async function ServerControlPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function ServerControlPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const serverId = Number(id);
   if (!Number.isInteger(serverId) || serverId <= 0) {
@@ -164,13 +154,9 @@ export default async function ServerControlPage({
             </div>
             {syncSetting && (
               <Badge
-                variant={
-                  syncSetting.synchronizeAutomatically ? "secondary" : "outline"
-                }
+                variant={syncSetting.synchronizeAutomatically ? "secondary" : "outline"}
                 className={
-                  syncSetting.synchronizeAutomatically
-                    ? "bg-emerald-500/15 text-emerald-700"
-                    : ""
+                  syncSetting.synchronizeAutomatically ? "bg-emerald-500/15 text-emerald-700" : ""
                 }
               >
                 {syncSetting.synchronizeAutomatically ? "Automatic" : "Manual"}
@@ -182,18 +168,13 @@ export default async function ServerControlPage({
           {syncSetting ? (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
               <div className="rounded-lg bg-muted/40 p-3">
-                <p className="text-xs text-muted-foreground">
-                  Synchronization time (UTC)
-                </p>
-                <p className="mt-1 font-mono text-sm">
-                  {syncSetting.synchronizationTimeUtc}
-                </p>
+                <p className="text-xs text-muted-foreground">Synchronization time (UTC)</p>
+                <p className="mt-1 font-mono text-sm">{syncSetting.synchronizationTimeUtc}</p>
               </div>
               <div className="rounded-lg bg-muted/40 p-3">
                 <p className="text-xs text-muted-foreground">Frequency</p>
                 <p className="mt-1 text-sm font-medium">
-                  {syncSetting.syncPerDay} times/day · every{" "}
-                  {syncSetting.intervalHours}h
+                  {syncSetting.syncPerDay} times/day · every {syncSetting.intervalHours}h
                 </p>
               </div>
               <div className="text-xs text-muted-foreground">
@@ -202,17 +183,14 @@ export default async function ServerControlPage({
                   {syncSetting.lastModifiedBy || "Unknown"}
                 </span>
                 {syncSetting.lastModifiedTime && (
-                  <>
-                    {" "}
-                    · {formatSyncTimestamp(syncSetting.lastModifiedTime)}
-                  </>
+                  <> · {formatSyncTimestamp(syncSetting.lastModifiedTime)}</>
                 )}
               </div>
             </div>
           ) : (
             <p className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
-              No schedule data imported yet. Run a Sync History or Full Sync to
-              load the server settings.
+              No schedule data imported yet. Run a Sync History or Full Sync to load the server
+              settings.
             </p>
           )}
         </CardContent>
@@ -256,9 +234,7 @@ export default async function ServerControlPage({
                 <p className="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
                   WSUS server · ID {server.id}
                 </p>
-                <h1 className="truncate text-3xl font-bold tracking-tight">
-                  {server.name}
-                </h1>
+                <h1 className="truncate text-3xl font-bold tracking-tight">{server.name}</h1>
                 <p className="break-all font-mono text-xs text-muted-foreground">
                   {server.baseUrl}
                 </p>
@@ -270,10 +246,7 @@ export default async function ServerControlPage({
                 {server.enabled ? "Enabled" : "Disabled"}
               </Badge>
               {server.lastStatus === "Success" ? (
-                <Badge
-                  variant="secondary"
-                  className="bg-emerald-500/15 text-emerald-700"
-                >
+                <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-700">
                   <CheckCircle2 />
                   Synced
                 </Badge>
@@ -306,9 +279,7 @@ export default async function ServerControlPage({
 
           <div className="mt-5 border-t pt-4 text-sm">
             <span className="text-muted-foreground">Timestamp </span>
-            <span className="font-medium">
-              {formatSyncTimestamp(server.lastSyncedAt)}
-            </span>
+            <span className="font-medium">{formatSyncTimestamp(server.lastSyncedAt)}</span>
           </div>
         </section>
       </div>

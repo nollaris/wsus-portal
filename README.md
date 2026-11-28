@@ -71,9 +71,9 @@ Open [http://localhost:3000](http://localhost:3000) in your browser and sign in 
 
 ## Available Scripts
 
-| Command | Description |
-| --- | --- |
-| `pnpm dev` | Start the Next.js development server |
+| Command      | Description                          |
+| ------------ | ------------------------------------ |
+| `pnpm dev`   | Start the Next.js development server |
 | `pnpm build` | Build the application for production |
-| `pnpm start` | Start the production server |
-| `pnpm lint` | Run ESLint |
+| `pnpm start` | Start the production server          |
+| `pnpm lint`  | Run ESLint                           |

@@ -39,8 +39,7 @@ export default async function SettingsPage() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
         <p className="text-muted-foreground">
-          Manage theme appearance, session details, and PostgreSQL database
-          reset controls.
+          Manage theme appearance, session details, and PostgreSQL database reset controls.
         </p>
       </div>
       <SettingsPanel

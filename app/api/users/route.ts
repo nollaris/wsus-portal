@@ -13,10 +13,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!canManageUsers(session.role)) {
-    return NextResponse.json(
-      { error: "Forbidden: Admin access required." },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: "Forbidden: Admin access required." }, { status: 403 });
   }
 
   const users = await prisma.user.findMany({
@@ -38,16 +35,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!canManageUsers(session.role)) {
-    return NextResponse.json(
-      { error: "Forbidden: Admin access required." },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: "Forbidden: Admin access required." }, { status: 403 });
   }
 
   try {
     const body = await request.json();
-    const username =
-      typeof body?.username === "string" ? body.username.trim() : "";
+    const username = typeof body?.username === "string" ? body.username.trim() : "";
     const password = typeof body?.password === "string" ? body.password : "";
     const role = body?.role;
 
@@ -106,8 +99,7 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ user: created }, { status: 201 });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to create user.";
+    const message = err instanceof Error ? err.message : "Failed to create user.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

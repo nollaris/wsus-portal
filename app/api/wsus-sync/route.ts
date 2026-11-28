@@ -26,9 +26,7 @@ function parseSyncLimits(raw: unknown): SyncLimits | undefined {
     concurrency: parseOptionalNumber(obj.concurrency),
     requestTimeoutMs: parseOptionalNumber(obj.requestTimeoutMs),
     approvedUpdatesOnly:
-      typeof obj.approvedUpdatesOnly === "boolean"
-        ? obj.approvedUpdatesOnly
-        : undefined,
+      typeof obj.approvedUpdatesOnly === "boolean" ? obj.approvedUpdatesOnly : undefined,
     skipInstalledClientPatches:
       typeof obj.skipInstalledClientPatches === "boolean"
         ? obj.skipInstalledClientPatches
@@ -49,8 +47,7 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => ({}));
-  const requestedServerId =
-    typeof body?.serverId === "number" ? body.serverId : null;
+  const requestedServerId = typeof body?.serverId === "number" ? body.serverId : null;
 
   if (body?.action === "cancel") {
     if (requestedServerId !== null) {
@@ -89,8 +86,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         success: false,
-        error:
-          "Invalid sync scope. Must be all, computers, updates, sync, or client-patches.",
+        error: "Invalid sync scope. Must be all, computers, updates, sync, or client-patches.",
       },
       { status: 400 }
     );
@@ -119,10 +115,7 @@ export async function POST(request: Request) {
         details: `Requested portal import for scope: ${scope}.`,
       });
     }
-    return NextResponse.json(
-      { success: true, scope, ...result },
-      { status: 202 }
-    );
+    return NextResponse.json({ success: true, scope, ...result }, { status: 202 });
   }
 
   const enabledServers = await prisma.wsusServer.findMany({
@@ -143,9 +136,7 @@ export async function POST(request: Request) {
     scope,
     limits
   );
-  const startedServers = enabledServers.filter((server) =>
-    result.startedIds.includes(server.id)
-  );
+  const startedServers = enabledServers.filter((server) => result.startedIds.includes(server.id));
   if (startedServers.length > 0) {
     await recordUserAction({
       username: session.username,
@@ -154,10 +145,7 @@ export async function POST(request: Request) {
       details: `Requested portal import for scope: ${scope}.`,
     });
   }
-  return NextResponse.json(
-    { success: true, scope, ...result },
-    { status: 202 }
-  );
+  return NextResponse.json({ success: true, scope, ...result }, { status: 202 });
 }
 
 export async function DELETE(request: Request) {
@@ -176,18 +164,11 @@ export async function DELETE(request: Request) {
   const queryIdRaw = url.searchParams.get("serverId");
   const body = await request.json().catch(() => ({}));
   const rawServerId =
-    typeof body?.serverId === "number"
-      ? body.serverId
-      : queryIdRaw
-        ? Number(queryIdRaw)
-        : null;
+    typeof body?.serverId === "number" ? body.serverId : queryIdRaw ? Number(queryIdRaw) : null;
 
   if (rawServerId !== null) {
     if (!Number.isInteger(rawServerId) || rawServerId <= 0) {
-      return NextResponse.json(
-        { success: false, error: "Invalid serverId." },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, error: "Invalid serverId." }, { status: 400 });
     }
     const result = await cancelBackgroundSync([rawServerId]);
     if (result.cancelledIds.length > 0) {

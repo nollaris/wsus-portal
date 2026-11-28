@@ -30,9 +30,7 @@ import {
 const NAV_GROUPS = [
   {
     label: "Overview",
-    items: [
-      { title: "Dashboard", url: "/", icon: LayoutDashboard, adminOnly: false },
-    ],
+    items: [{ title: "Dashboard", url: "/", icon: LayoutDashboard, adminOnly: false }],
   },
   {
     label: "Monitoring",
@@ -70,19 +68,13 @@ export function AppSidebar({
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              render={<Link href="/" />}
-              tooltip="WSUS Portal"
-            >
+            <SidebarMenuButton size="lg" render={<Link href="/" />} tooltip="WSUS Portal">
               <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <ShieldCheck className="size-4" />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold">WSUS Portal</span>
-                <span className="truncate text-xs text-muted-foreground">
-                  Patch Management
-                </span>
+                <span className="truncate text-xs text-muted-foreground">Patch Management</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -104,8 +96,7 @@ export function AppSidebar({
                   const isActive =
                     item.url === "/"
                       ? pathname === "/"
-                      : pathname === item.url ||
-                        pathname.startsWith(`${item.url}/`);
+                      : pathname === item.url || pathname.startsWith(`${item.url}/`);
                   return (
                     <SidebarMenuItem key={item.url}>
                       <SidebarMenuButton

@@ -8,12 +8,9 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
-  admin:
-    "Full access: manage users, WSUS servers, trigger syncs, and reset database.",
-  operator:
-    "Operational access: view all reports, test connections, and trigger WSUS syncs.",
-  viewer:
-    "Read-only access: view dashboards, client status, patches, and sync history.",
+  admin: "Full access: manage users, WSUS servers, trigger syncs, and reset database.",
+  operator: "Operational access: view all reports, test connections, and trigger WSUS syncs.",
+  viewer: "Read-only access: view dashboards, client status, patches, and sync history.",
 };
 
 export function isValidRole(role: unknown): role is Role {
@@ -25,10 +22,7 @@ export function normalizeRole(role: string | undefined | null): Role {
   return "viewer";
 }
 
-export function hasRole(
-  role: string | undefined | null,
-  allowed: readonly Role[]
-): boolean {
+export function hasRole(role: string | undefined | null, allowed: readonly Role[]): boolean {
   return isValidRole(role) && allowed.includes(role);
 }
 

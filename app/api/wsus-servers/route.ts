@@ -33,19 +33,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!canManageServers(session.role)) {
-    return NextResponse.json(
-      { error: "Forbidden: Admin access required." },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: "Forbidden: Admin access required." }, { status: 403 });
   }
 
   try {
     const body = await request.json();
     const name = typeof body?.name === "string" ? body.name.trim() : "";
     const baseUrl =
-      typeof body?.baseUrl === "string"
-        ? body.baseUrl.trim().replace(/\/+$/, "")
-        : "";
+      typeof body?.baseUrl === "string" ? body.baseUrl.trim().replace(/\/+$/, "") : "";
     const apiKey = typeof body?.apiKey === "string" ? body.apiKey.trim() : "";
     const enabled = body?.enabled !== false;
 
@@ -95,8 +90,7 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ server: created }, { status: 201 });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to add WSUS server";
+    const message = err instanceof Error ? err.message : "Failed to add WSUS server";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

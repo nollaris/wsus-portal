@@ -1,23 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  XAxis,
-  YAxis,
-} from "recharts";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from "recharts";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   ChartContainer,
@@ -26,10 +11,7 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import type { ClientPatchRow } from "./client-patches-table";
-import {
-  computeDeviceCompliance,
-  getComplianceTier,
-} from "../../_lib/wsus-compliance";
+import { computeDeviceCompliance, getComplianceTier } from "../../_lib/wsus-compliance";
 
 const STATE_COLORS: Record<string, string> = {
   Installed: "hsl(142, 71%, 45%)",
@@ -70,10 +52,7 @@ export function ClientComplianceCharts({
     let notApprovedCount = 0;
 
     for (const p of patches) {
-      counts.set(
-        p.installationState,
-        (counts.get(p.installationState) ?? 0) + 1
-      );
+      counts.set(p.installationState, (counts.get(p.installationState) ?? 0) + 1);
       if (p.approvalAction === "Install") {
         approvedCount++;
       } else {
@@ -119,14 +98,17 @@ export function ClientComplianceCharts({
       }
     }
 
-    const { applicable, score, isFullyCompliant: computedFullyCompliant } =
-      computeDeviceCompliance({
-        installed,
-        notApplicable,
-        pending,
-        failed,
-        unknown,
-      });
+    const {
+      applicable,
+      score,
+      isFullyCompliant: computedFullyCompliant,
+    } = computeDeviceCompliance({
+      installed,
+      notApplicable,
+      pending,
+      failed,
+      unknown,
+    });
     const compliantTotal = installed + notApplicable;
     const nonCompliant = Math.max(0, applicable - compliantTotal);
     const isFullyCompliant = applicable > 0 && computedFullyCompliant;
@@ -203,10 +185,7 @@ export function ClientComplianceCharts({
         </CardHeader>
         <CardContent className="flex flex-col items-center">
           <div className="relative flex items-center justify-center w-full">
-            <ChartContainer
-              config={scoreChartConfig}
-              className="h-[200px] w-full max-w-[260px]"
-            >
+            <ChartContainer config={scoreChartConfig} className="h-[200px] w-full max-w-[260px]">
               <PieChart>
                 <ChartTooltip
                   content={
@@ -247,9 +226,7 @@ export function ClientComplianceCharts({
           <div className="mt-2 grid w-full grid-cols-3 gap-2 border-t pt-3 text-center text-xs">
             <div>
               <div className="text-muted-foreground">Pending</div>
-              <div className="font-semibold tabular-nums">
-                {stats.pending.toLocaleString()}
-              </div>
+              <div className="font-semibold tabular-nums">{stats.pending.toLocaleString()}</div>
             </div>
             <div>
               <div className="text-muted-foreground">Failed</div>
@@ -286,8 +263,8 @@ export function ClientComplianceCharts({
         <CardHeader>
           <CardTitle>Update Status Breakdown</CardTitle>
           <CardDescription>
-            Distribution across {patches.length.toLocaleString()} update records
-            ({stats.approvedCount.toLocaleString()} approved,{" "}
+            Distribution across {patches.length.toLocaleString()} update records (
+            {stats.approvedCount.toLocaleString()} approved,{" "}
             {stats.notApprovedCount.toLocaleString()} other)
           </CardDescription>
         </CardHeader>
@@ -297,15 +274,8 @@ export function ClientComplianceCharts({
               No update records found for this client.
             </div>
           ) : (
-            <ChartContainer
-              config={stateChartConfig}
-              className="h-[260px] w-full"
-            >
-              <BarChart
-                data={stats.stateData}
-                layout="vertical"
-                margin={{ left: 16, right: 24 }}
-              >
+            <ChartContainer config={stateChartConfig} className="h-[260px] w-full">
+              <BarChart data={stats.stateData} layout="vertical" margin={{ left: 16, right: 24 }}>
                 <CartesianGrid horizontal={false} />
                 <XAxis type="number" hide />
                 <YAxis

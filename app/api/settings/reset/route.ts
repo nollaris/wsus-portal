@@ -40,17 +40,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!canResetDatabase(session.role)) {
-    return NextResponse.json(
-      { error: "Forbidden: Admin access required." },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: "Forbidden: Admin access required." }, { status: 403 });
   }
 
   try {
     const body = await request.json();
     const action = body?.action;
-    const confirmText =
-      typeof body?.confirmText === "string" ? body.confirmText.trim() : "";
+    const confirmText = typeof body?.confirmText === "string" ? body.confirmText.trim() : "";
 
     if (confirmText !== "RESET") {
       return NextResponse.json(
@@ -86,9 +82,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid reset action." }, { status: 400 });
   } catch (error) {
     console.error("Database reset error:", error);
-    return NextResponse.json(
-      { error: "Failed to reset database." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to reset database." }, { status: 500 });
   }
 }

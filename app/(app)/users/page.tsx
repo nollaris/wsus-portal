@@ -40,18 +40,13 @@ export default async function UsersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">
-          Users &amp; Access Control
-        </h1>
+        <h1 className="text-3xl font-bold tracking-tight">Users &amp; Access Control</h1>
         <p className="text-muted-foreground">
           Manage portal user accounts, assign RBAC roles, and reset passwords.
         </p>
       </div>
 
-      <UsersManager
-        initialUsers={serializedUsers}
-        currentUserId={session.userId}
-      />
+      <UsersManager initialUsers={serializedUsers} currentUserId={session.userId} />
     </div>
   );
 }

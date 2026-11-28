@@ -13,11 +13,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 
 interface AppShellProps {
   user: { username: string; role: string };
@@ -38,11 +34,7 @@ function getPageLabel(pathname: string): string {
   return "Overview";
 }
 
-export function AppShell({
-  user,
-  defaultSidebarOpen = true,
-  children,
-}: AppShellProps) {
+export function AppShell({ user, defaultSidebarOpen = true, children }: AppShellProps) {
   const pathname = usePathname();
   const pageLabel = getPageLabel(pathname);
 
@@ -72,9 +64,7 @@ export function AppShell({
           </div>
           <ThemeToggle />
         </header>
-        <main className="flex flex-1 flex-col gap-4 p-4 w-full min-w-0">
-          {children}
-        </main>
+        <main className="flex flex-1 flex-col gap-4 p-4 w-full min-w-0">{children}</main>
       </SidebarInset>
     </SidebarProvider>
   );

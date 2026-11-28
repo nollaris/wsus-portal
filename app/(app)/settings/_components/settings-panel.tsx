@@ -16,13 +16,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -212,21 +206,16 @@ export function SettingsPanel({ user, initialCounts }: SettingsPanelProps) {
             Database Management &amp; Reset
           </CardTitle>
           <CardDescription>
-            Inspect PostgreSQL table row counts or clear all WSUS records (user
-            accounts are preserved).
+            Inspect PostgreSQL table row counts or clear all WSUS records (user accounts are
+            preserved).
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {tableRows.map((t) => (
-              <div
-                key={t.label}
-                className="rounded-lg border bg-muted/30 px-3 py-2.5"
-              >
+              <div key={t.label} className="rounded-lg border bg-muted/30 px-3 py-2.5">
                 <div className="text-xs text-muted-foreground">{t.label}</div>
-                <div className="mt-1 text-lg font-bold font-mono">
-                  {t.count.toLocaleString()}
-                </div>
+                <div className="mt-1 text-lg font-bold font-mono">{t.count.toLocaleString()}</div>
               </div>
             ))}
           </div>
@@ -246,7 +235,8 @@ export function SettingsPanel({ user, initialCounts }: SettingsPanelProps) {
               </Button>
             ) : (
               <p className="text-xs text-muted-foreground">
-                Database reset controls require an <span className="font-semibold">Admin</span> role.
+                Database reset controls require an <span className="font-semibold">Admin</span>{" "}
+                role.
               </p>
             )}
           </div>
@@ -267,14 +257,13 @@ export function SettingsPanel({ user, initialCounts }: SettingsPanelProps) {
           <DialogHeader>
             <DialogTitle>Clear All WSUS Data?</DialogTitle>
             <DialogDescription>
-              This will permanently delete all rows from all 7 WSUS data tables
-              in PostgreSQL. User accounts will be preserved.
+              This will permanently delete all rows from all 7 WSUS data tables in PostgreSQL. User
+              accounts will be preserved.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
             <Label htmlFor="confirm-reset">
-              Type <code className="font-mono font-semibold">RESET</code> to
-              confirm
+              Type <code className="font-mono font-semibold">RESET</code> to confirm
             </Label>
             <Input
               id="confirm-reset"
@@ -285,11 +274,7 @@ export function SettingsPanel({ user, initialCounts }: SettingsPanelProps) {
             />
           </div>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDialogOpen(false)}
-              disabled={busy}
-            >
+            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={busy}>
               Cancel
             </Button>
             <Button

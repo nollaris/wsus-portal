@@ -5,19 +5,13 @@ import { getSession } from "@/lib/auth";
 import { canManageUsers, isValidRole } from "@/lib/rbac";
 import { recordUserAction } from "@/lib/user-action-log";
 
-export async function PATCH(
-  request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!canManageUsers(session.role)) {
-    return NextResponse.json(
-      { error: "Forbidden: Admin access required." },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: "Forbidden: Admin access required." }, { status: 403 });
   }
 
   const { id } = await context.params;
@@ -76,10 +70,7 @@ export async function PATCH(
     }
 
     if (Object.keys(data).length === 0) {
-      return NextResponse.json(
-        { error: "No valid fields provided for update." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "No valid fields provided for update." }, { status: 400 });
     }
 
     const updated = await prisma.user.update({
@@ -106,25 +97,18 @@ export async function PATCH(
     });
     return NextResponse.json({ user: updated });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to update user.";
+    const message = err instanceof Error ? err.message : "Failed to update user.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
-export async function DELETE(
-  _request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!canManageUsers(session.role)) {
-    return NextResponse.json(
-      { error: "Forbidden: Admin access required." },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: "Forbidden: Admin access required." }, { status: 403 });
   }
 
   const { id } = await context.params;
@@ -134,10 +118,7 @@ export async function DELETE(
   }
 
   if (userId === session.userId) {
-    return NextResponse.json(
-      { error: "You cannot delete your own account." },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "You cannot delete your own account." }, { status: 400 });
   }
 
   const target = await prisma.user.findUnique({ where: { id: userId } });

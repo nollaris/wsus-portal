@@ -93,9 +93,7 @@ export function LogsBrowser() {
       setPage(data.page);
     } catch (fetchError) {
       setError(
-        fetchError instanceof Error
-          ? fetchError.message
-          : "Failed to load user action logs."
+        fetchError instanceof Error ? fetchError.message : "Failed to load user action logs."
       );
       setEntries([]);
       setTotal(0);
@@ -120,8 +118,8 @@ export function LogsBrowser() {
             </CardTitle>
           </div>
           <p className="max-w-md text-right text-sm text-muted-foreground">
-            User-initiated operations only. Server health and background WSUS
-            status are not shown here.
+            User-initiated operations only. Server health and background WSUS status are not shown
+            here.
           </p>
         </CardContent>
       </Card>
@@ -145,11 +143,15 @@ export function LogsBrowser() {
                 setPage(1);
               }}
             >
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All users</SelectItem>
                 {users.map((user) => (
-                  <SelectItem key={user} value={user}>{user}</SelectItem>
+                  <SelectItem key={user} value={user}>
+                    {user}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -177,7 +179,9 @@ export function LogsBrowser() {
                   Array.from({ length: 6 }).map((_, index) => (
                     <TableRow key={index}>
                       {Array.from({ length: 5 }).map((__, cell) => (
-                        <TableCell key={cell}><Skeleton className="h-5 w-full" /></TableCell>
+                        <TableCell key={cell}>
+                          <Skeleton className="h-5 w-full" />
+                        </TableCell>
                       ))}
                     </TableRow>
                   ))
@@ -219,7 +223,9 @@ export function LogsBrowser() {
                   setPage(1);
                 }}
               >
-                <SelectTrigger className="h-8 w-[100px]"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-8 w-[100px]">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="25">25 / page</SelectItem>
                   <SelectItem value="50">50 / page</SelectItem>
@@ -228,11 +234,23 @@ export function LogsBrowser() {
               </Select>
             </div>
             <div className="flex items-center gap-2">
-              <span>Page {page} of {totalPages}</span>
-              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>
+              <span>
+                Page {page} of {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((value) => Math.max(1, value - 1))}
+              >
                 <ChevronLeft className="size-4" /> Prev
               </Button>
-              <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+              >
                 Next <ChevronRight className="size-4" />
               </Button>
             </div>

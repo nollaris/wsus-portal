@@ -74,10 +74,7 @@ export function SyncHistoryTable({ rows }: { rows: SyncHistoryRow[] }) {
           <TableBody>
             {pagedRows.length === 0 ? (
               <TableRow>
-                <TableCell
-                  colSpan={5}
-                  className="py-8 text-center text-sm text-muted-foreground"
-                >
+                <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
                   No synchronization history records found.
                 </TableCell>
               </TableRow>
@@ -91,15 +88,10 @@ export function SyncHistoryTable({ rows }: { rows: SyncHistoryRow[] }) {
                     {formatBangkokTimestamp(h.endTime)}
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline">
-                      {h.startedManually ? "Manual" : "Scheduled"}
-                    </Badge>
+                    <Badge variant="outline">{h.startedManually ? "Manual" : "Scheduled"}</Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge
-                      variant="secondary"
-                      className={getResultBadgeClass(h.result)}
-                    >
+                    <Badge variant="secondary" className={getResultBadgeClass(h.result)}>
                       {h.result}
                     </Badge>
                   </TableCell>

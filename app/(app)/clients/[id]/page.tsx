@@ -27,11 +27,7 @@ export async function generateMetadata({
   };
 }
 
-export default async function ClientDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
   const [client, patches] = await Promise.all([

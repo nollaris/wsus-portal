@@ -25,13 +25,7 @@ import { canManageServers, canTriggerSync } from "@/lib/rbac";
 import type { SyncLimits, SyncScope } from "@/lib/wsus-api-sync";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -42,12 +36,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export interface WsusServerDetailItem {
   id: number;
@@ -134,9 +123,7 @@ export function WsusServerControl({
   const [savingConfig, setSavingConfig] = React.useState(false);
 
   const [testing, setTesting] = React.useState(false);
-  const [startingScope, setStartingScope] = React.useState<SyncScope | null>(
-    null
-  );
+  const [startingScope, setStartingScope] = React.useState<SyncScope | null>(null);
   const [cancelling, setCancelling] = React.useState(false);
   const [showLimits, setShowLimits] = React.useState(false);
   const [maxComputers, setMaxComputers] = React.useState("");
@@ -145,8 +132,7 @@ export function WsusServerControl({
   const [concurrency, setConcurrency] = React.useState("3");
   const [requestTimeoutSec, setRequestTimeoutSec] = React.useState("120");
   const [approvedUpdatesOnly, setApprovedUpdatesOnly] = React.useState(false);
-  const [skipInstalledClientPatches, setSkipInstalledClientPatches] =
-    React.useState(false);
+  const [skipInstalledClientPatches, setSkipInstalledClientPatches] = React.useState(false);
   const [toggling, setToggling] = React.useState(false);
 
   const [keyDialogOpen, setKeyDialogOpen] = React.useState(false);
@@ -164,8 +150,7 @@ export function WsusServerControl({
   const isSyncing = server.lastStatus === "Syncing";
   const normalizedName = name.trim();
   const normalizedBaseUrl = baseUrl.trim().replace(/\/+$/, "");
-  const hasConfigChanges =
-    normalizedName !== server.name || normalizedBaseUrl !== server.baseUrl;
+  const hasConfigChanges = normalizedName !== server.name || normalizedBaseUrl !== server.baseUrl;
 
   const refreshServer = React.useCallback(async () => {
     const res = await fetch("/api/wsus-servers", { cache: "no-store" });
@@ -214,9 +199,7 @@ export function WsusServerControl({
         health?: { status?: string };
       }>(res);
       if (!res.ok || !data?.ok) {
-        throw new Error(
-          data?.error ?? `Connection test failed (HTTP ${res.status})`
-        );
+        throw new Error(data?.error ?? `Connection test failed (HTTP ${res.status})`);
       }
       setFeedback({
         type: "success",
@@ -262,13 +245,9 @@ export function WsusServerControl({
           limits: buildLimitsPayload(),
         }),
       });
-      const data = await parseJsonSafe<{ success?: boolean; error?: string }>(
-        res
-      );
+      const data = await parseJsonSafe<{ success?: boolean; error?: string }>(res);
       if (!res.ok || !data?.success) {
-        throw new Error(
-          data?.error ?? `Failed to start synchronization (HTTP ${res.status})`
-        );
+        throw new Error(data?.error ?? `Failed to start synchronization (HTTP ${res.status})`);
       }
       setFeedback({
         type: "success",
@@ -297,13 +276,9 @@ export function WsusServerControl({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ serverId: server.id }),
       });
-      const data = await parseJsonSafe<{ success?: boolean; error?: string }>(
-        res
-      );
+      const data = await parseJsonSafe<{ success?: boolean; error?: string }>(res);
       if (!res.ok || !data?.success) {
-        throw new Error(
-          data?.error ?? `Failed to cancel synchronization (HTTP ${res.status})`
-        );
+        throw new Error(data?.error ?? `Failed to cancel synchronization (HTTP ${res.status})`);
       }
       setFeedback({
         type: "success",
@@ -420,8 +395,7 @@ export function WsusServerControl({
     } catch (err) {
       setFeedback({
         type: "error",
-        message:
-          err instanceof Error ? err.message : "Failed to overwrite API key",
+        message: err instanceof Error ? err.message : "Failed to overwrite API key",
       });
     } finally {
       setUpdatingKey(false);
@@ -515,306 +489,288 @@ export function WsusServerControl({
         </TabsList>
 
         <TabsContent value="sync" className="space-y-4">
-      {/* Sync & Endpoint Controls */}
-      <Card>
-        <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle>Synchronization Controls</CardTitle>
-            <CardDescription className="mt-1">
-              Test connectivity or trigger a full or per-endpoint sync.
-            </CardDescription>
-          </div>
-          {allowSync && (
-            <div className="flex flex-wrap items-center gap-2">
-              {isSyncing && (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  disabled={cancelling}
-                  onClick={handleCancelSync}
-                >
-                  {cancelling ? (
-                    <Loader2 className="mr-2 size-4 animate-spin" />
-                  ) : (
-                    <Square className="mr-2 size-3.5 fill-current" />
+          {/* Sync & Endpoint Controls */}
+          <Card>
+            <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>Synchronization Controls</CardTitle>
+                <CardDescription className="mt-1">
+                  Test connectivity or trigger a full or per-endpoint sync.
+                </CardDescription>
+              </div>
+              {allowSync && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {isSyncing && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      disabled={cancelling}
+                      onClick={handleCancelSync}
+                    >
+                      {cancelling ? (
+                        <Loader2 className="mr-2 size-4 animate-spin" />
+                      ) : (
+                        <Square className="mr-2 size-3.5 fill-current" />
+                      )}
+                      Cancel Sync
+                    </Button>
                   )}
-                  Cancel Sync
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowLimits((v) => !v)}
-              >
-                <SlidersHorizontal className="mr-2 size-4" />
-                Request Limits
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={testing}
-                onClick={handleTest}
-              >
-                {testing ? (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                ) : (
-                  <Activity className="mr-2 size-4" />
-                )}
-                Test Connection
-              </Button>
-            </div>
-          )}
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {allowSync && showLimits && (
-            <div className="rounded-lg border bg-muted/30 p-4 space-y-4">
-              <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                <div className="space-y-1.5">
-                  <Label htmlFor="limit-computers" className="text-xs">
-                    Max Computers
-                  </Label>
-                  <Input
-                    id="limit-computers"
-                    type="number"
-                    min={0}
-                    placeholder="Unlimited"
-                    value={maxComputers}
-                    onChange={(e) => setMaxComputers(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="limit-updates" className="text-xs">
-                    Max Updates
-                  </Label>
-                  <Input
-                    id="limit-updates"
-                    type="number"
-                    min={0}
-                    placeholder="Unlimited"
-                    value={maxUpdates}
-                    onChange={(e) => setMaxUpdates(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="limit-client-details" className="text-xs">
-                    Max Client Details
-                  </Label>
-                  <Input
-                    id="limit-client-details"
-                    type="number"
-                    min={0}
-                    placeholder="Unlimited"
-                    value={maxClientDetails}
-                    onChange={(e) => setMaxClientDetails(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="limit-concurrency" className="text-xs">
-                    Concurrency (1–16)
-                  </Label>
-                  <Input
-                    id="limit-concurrency"
-                    type="number"
-                    min={1}
-                    max={16}
-                    value={concurrency}
-                    onChange={(e) => setConcurrency(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="limit-timeout" className="text-xs">
-                    Timeout per request (sec)
-                  </Label>
-                  <Input
-                    id="limit-timeout"
-                    type="number"
-                    min={1}
-                    max={120}
-                    value={requestTimeoutSec}
-                    onChange={(e) => setRequestTimeoutSec(e.target.value)}
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    Default: 120 seconds per WSUS API request.
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-6 text-xs">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="size-4 rounded border"
-                    checked={approvedUpdatesOnly}
-                    onChange={(e) => setApprovedUpdatesOnly(e.target.checked)}
-                  />
-                  <span>Approved updates only (skip unapproved &amp; declined)</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="size-4 rounded border"
-                    checked={skipInstalledClientPatches}
-                    onChange={(e) =>
-                      setSkipInstalledClientPatches(e.target.checked)
-                    }
-                  />
-                  <span>
-                    Skip installed patches in Client Patch Status (faster)
-                  </span>
-                </label>
-              </div>
-            </div>
-          )}
-          {allowSync ? (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {ENDPOINT_SCOPES.map((item) => {
-                const Icon = item.icon;
-                const busy = startingScope === item.scope || isSyncing;
-                return (
-                  <div
-                    key={item.scope}
-                    className="flex flex-col justify-between rounded-lg border p-3"
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowLimits((v) => !v)}
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 font-medium text-sm">
-                        <Icon className="size-4 text-primary" />
-                        <span>{item.label}</span>
-                      </div>
-                      <div className="font-mono text-[11px] text-muted-foreground">
-                        {item.endpoint}
-                      </div>
-                      <p className="text-xs text-muted-foreground leading-relaxed pt-1">
-                        {item.description}
+                    <SlidersHorizontal className="mr-2 size-4" />
+                    Request Limits
+                  </Button>
+                  <Button variant="outline" size="sm" disabled={testing} onClick={handleTest}>
+                    {testing ? (
+                      <Loader2 className="mr-2 size-4 animate-spin" />
+                    ) : (
+                      <Activity className="mr-2 size-4" />
+                    )}
+                    Test Connection
+                  </Button>
+                </div>
+              )}
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {allowSync && showLimits && (
+                <div className="rounded-lg border bg-muted/30 p-4 space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="limit-computers" className="text-xs">
+                        Max Computers
+                      </Label>
+                      <Input
+                        id="limit-computers"
+                        type="number"
+                        min={0}
+                        placeholder="Unlimited"
+                        value={maxComputers}
+                        onChange={(e) => setMaxComputers(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="limit-updates" className="text-xs">
+                        Max Updates
+                      </Label>
+                      <Input
+                        id="limit-updates"
+                        type="number"
+                        min={0}
+                        placeholder="Unlimited"
+                        value={maxUpdates}
+                        onChange={(e) => setMaxUpdates(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="limit-client-details" className="text-xs">
+                        Max Client Details
+                      </Label>
+                      <Input
+                        id="limit-client-details"
+                        type="number"
+                        min={0}
+                        placeholder="Unlimited"
+                        value={maxClientDetails}
+                        onChange={(e) => setMaxClientDetails(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="limit-concurrency" className="text-xs">
+                        Concurrency (1–16)
+                      </Label>
+                      <Input
+                        id="limit-concurrency"
+                        type="number"
+                        min={1}
+                        max={16}
+                        value={concurrency}
+                        onChange={(e) => setConcurrency(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="limit-timeout" className="text-xs">
+                        Timeout per request (sec)
+                      </Label>
+                      <Input
+                        id="limit-timeout"
+                        type="number"
+                        min={1}
+                        max={120}
+                        value={requestTimeoutSec}
+                        onChange={(e) => setRequestTimeoutSec(e.target.value)}
+                      />
+                      <p className="text-[11px] text-muted-foreground">
+                        Default: 120 seconds per WSUS API request.
                       </p>
                     </div>
-                    <Button
-                      size="sm"
-                      variant={item.scope === "all" ? "default" : "outline"}
-                      className="mt-3 w-full"
-                      disabled={!server.enabled || busy}
-                      onClick={() => handleSync(item.scope)}
-                    >
-                      {busy ? (
-                        <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-                      ) : (
-                        <RefreshCw className="mr-1.5 size-3.5" />
-                      )}
-                      {isSyncing ? "Syncing..." : `Run ${item.label}`}
-                    </Button>
                   </div>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Operator or Admin role is required to test connections or trigger
-              synchronizations.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+                  <div className="flex flex-wrap items-center gap-6 text-xs">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="size-4 rounded border"
+                        checked={approvedUpdatesOnly}
+                        onChange={(e) => setApprovedUpdatesOnly(e.target.checked)}
+                      />
+                      <span>Approved updates only (skip unapproved &amp; declined)</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="size-4 rounded border"
+                        checked={skipInstalledClientPatches}
+                        onChange={(e) => setSkipInstalledClientPatches(e.target.checked)}
+                      />
+                      <span>Skip installed patches in Client Patch Status (faster)</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+              {allowSync ? (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  {ENDPOINT_SCOPES.map((item) => {
+                    const Icon = item.icon;
+                    const busy = startingScope === item.scope || isSyncing;
+                    return (
+                      <div
+                        key={item.scope}
+                        className="flex flex-col justify-between rounded-lg border p-3"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 font-medium text-sm">
+                            <Icon className="size-4 text-primary" />
+                            <span>{item.label}</span>
+                          </div>
+                          <div className="font-mono text-[11px] text-muted-foreground">
+                            {item.endpoint}
+                          </div>
+                          <p className="text-xs text-muted-foreground leading-relaxed pt-1">
+                            {item.description}
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant={item.scope === "all" ? "default" : "outline"}
+                          className="mt-3 w-full"
+                          disabled={!server.enabled || busy}
+                          onClick={() => handleSync(item.scope)}
+                        >
+                          {busy ? (
+                            <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                          ) : (
+                            <RefreshCw className="mr-1.5 size-3.5" />
+                          )}
+                          {isSyncing ? "Syncing..." : `Run ${item.label}`}
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Operator or Admin role is required to test connections or trigger
+                  synchronizations.
+                </p>
+              )}
+            </CardContent>
+          </Card>
           {synchronizationContent}
         </TabsContent>
 
-      {/* Server Configuration (Admin Only) */}
-      {allowManage && (
-        <TabsContent value="settings" className="space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>Server Configuration</CardTitle>
-            <CardDescription>
-              Update endpoint details, overwrite the API key, toggle active
-              status, or remove this server.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <form
-              onSubmit={handleSaveConfig}
-              className="grid gap-4 sm:grid-cols-2"
-            >
-              <div className="space-y-2">
-                <Label htmlFor="ctrl-name">Server Name</Label>
-                <Input
-                  id="ctrl-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  disabled={savingConfig}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="ctrl-url">API Base URL</Label>
-                <Input
-                  id="ctrl-url"
-                  value={baseUrl}
-                  onChange={(e) => setBaseUrl(e.target.value)}
-                  required
-                  disabled={savingConfig}
-                />
-              </div>
-              <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={savingConfig || !hasConfigChanges}
-                  >
-                    {savingConfig ? (
-                      <Loader2 className="mr-2 size-4 animate-spin" />
-                    ) : (
-                      <Save className="mr-2 size-4" />
-                    )}
-                    Save Changes
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setNewApiKey("");
-                      setKeyDialogOpen(true);
-                    }}
-                  >
-                    <KeyRound className="mr-2 size-4" />
-                    Overwrite API Key
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={toggling}
-                    onClick={handleToggleEnabled}
-                  >
-                    {toggling ? (
-                      <Loader2 className="mr-2 size-4 animate-spin" />
-                    ) : (
-                      <Power
-                        className={`mr-2 size-4 ${
-                          server.enabled
-                            ? "text-emerald-600"
-                            : "text-muted-foreground"
-                        }`}
-                      />
-                    )}
-                    {server.enabled ? "Disable Server" : "Enable Server"}
-                  </Button>
-                </div>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setDeleteDialogOpen(true)}
-                >
-                  <Trash2 className="mr-2 size-4" />
-                  Delete Server
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-        </TabsContent>
-      )}
+        {/* Server Configuration (Admin Only) */}
+        {allowManage && (
+          <TabsContent value="settings" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Server Configuration</CardTitle>
+                <CardDescription>
+                  Update endpoint details, overwrite the API key, toggle active status, or remove
+                  this server.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <form onSubmit={handleSaveConfig} className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="ctrl-name">Server Name</Label>
+                    <Input
+                      id="ctrl-name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      required
+                      disabled={savingConfig}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="ctrl-url">API Base URL</Label>
+                    <Input
+                      id="ctrl-url"
+                      value={baseUrl}
+                      onChange={(e) => setBaseUrl(e.target.value)}
+                      required
+                      disabled={savingConfig}
+                    />
+                  </div>
+                  <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button type="submit" size="sm" disabled={savingConfig || !hasConfigChanges}>
+                        {savingConfig ? (
+                          <Loader2 className="mr-2 size-4 animate-spin" />
+                        ) : (
+                          <Save className="mr-2 size-4" />
+                        )}
+                        Save Changes
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setNewApiKey("");
+                          setKeyDialogOpen(true);
+                        }}
+                      >
+                        <KeyRound className="mr-2 size-4" />
+                        Overwrite API Key
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={toggling}
+                        onClick={handleToggleEnabled}
+                      >
+                        {toggling ? (
+                          <Loader2 className="mr-2 size-4 animate-spin" />
+                        ) : (
+                          <Power
+                            className={`mr-2 size-4 ${
+                              server.enabled ? "text-emerald-600" : "text-muted-foreground"
+                            }`}
+                          />
+                        )}
+                        {server.enabled ? "Disable Server" : "Enable Server"}
+                      </Button>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setDeleteDialogOpen(true)}
+                    >
+                      <Trash2 className="mr-2 size-4" />
+                      Delete Server
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
       </Tabs>
 
       {/* Overwrite API Key Dialog */}
@@ -835,8 +791,8 @@ export function WsusServerControl({
                 Overwrite API Key: {server.name}
               </DialogTitle>
               <DialogDescription>
-                For security, the existing API key is never displayed. Enter a
-                new key to overwrite it.
+                For security, the existing API key is never displayed. Enter a new key to overwrite
+                it.
               </DialogDescription>
             </DialogHeader>
             <div className="py-4">
@@ -866,13 +822,8 @@ export function WsusServerControl({
               >
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                disabled={updatingKey || !newApiKey.trim()}
-              >
-                {updatingKey && (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                )}
+              <Button type="submit" disabled={updatingKey || !newApiKey.trim()}>
+                {updatingKey && <Loader2 className="mr-2 size-4 animate-spin" />}
                 Overwrite Key
               </Button>
             </DialogFooter>
@@ -892,10 +843,8 @@ export function WsusServerControl({
             <DialogTitle>Delete WSUS Server?</DialogTitle>
             <DialogDescription>
               Are you sure you want to remove{" "}
-              <span className="font-semibold text-foreground">
-                {server.name}
-              </span>
-              ? Existing synced records in PostgreSQL will remain until cleared.
+              <span className="font-semibold text-foreground">{server.name}</span>? Existing synced
+              records in PostgreSQL will remain until cleared.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -907,12 +856,7 @@ export function WsusServerControl({
             >
               Cancel
             </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={handleDelete}
-              disabled={deleting}
-            >
+            <Button type="button" variant="destructive" onClick={handleDelete} disabled={deleting}>
               {deleting && <Loader2 className="mr-2 size-4 animate-spin" />}
               Delete Server
             </Button>

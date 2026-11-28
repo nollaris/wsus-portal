@@ -58,8 +58,7 @@ async function processDueApprovals() {
           data: { status: "completed", executedAt: new Date(), error: null },
         });
       } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "Approval execution failed.";
+        const message = error instanceof Error ? error.message : "Approval execution failed.";
         await prisma.wsusApprovalSchedule.update({
           where: { id: schedule.id },
           data: {

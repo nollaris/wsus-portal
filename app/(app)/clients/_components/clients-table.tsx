@@ -2,23 +2,12 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import {
-  Search,
-  Monitor,
-  ChevronLeft,
-  ChevronRight,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Search, Monitor, ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getComplianceTier, splitTargetGroups } from "../_lib/wsus-compliance";
 import {
   Select,
@@ -27,17 +16,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  SortableTableHead,
-  type SortDir,
-} from "@/components/sortable-table-head";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { SortableTableHead, type SortDir } from "@/components/sortable-table-head";
 import { formatBangkokTimestamp } from "@/lib/format";
 
 export interface ClientRow {
@@ -137,7 +117,7 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
   const groups = useMemo(() => {
     const set = new Set<string>();
     const serverClients = clients.filter(
-      (c) => serverFilter === "all" || c.serverName === serverFilter,
+      (c) => serverFilter === "all" || c.serverName === serverFilter
     );
     for (const client of serverClients) {
       for (const g of splitTargetGroups(client.assignedTargetGroups)) {
@@ -206,7 +186,7 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
           return (
             compareStrings(
               splitTargetGroups(a.assignedTargetGroups).join(", "),
-              splitTargetGroups(b.assignedTargetGroups).join(", "),
+              splitTargetGroups(b.assignedTargetGroups).join(", ")
             ) * mul
           );
         case "lastSyncTime": {
@@ -215,10 +195,7 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
           return (ta - tb) * mul;
         }
         case "installed":
-          return (
-            (a.installed + a.notApplicable - (b.installed + b.notApplicable)) *
-            mul
-          );
+          return (a.installed + a.notApplicable - (b.installed + b.notApplicable)) * mul;
         case "notInstalled":
           return (a.notInstalled - b.notInstalled) * mul;
         case "failed":
@@ -248,9 +225,7 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
           </CardHeader>
           <CardContent>
             <div className="flex items-center gap-2">
-              <span
-                className={`text-2xl font-bold tabular-nums ${summary.tier.textClass}`}
-              >
+              <span className={`text-2xl font-bold tabular-nums ${summary.tier.textClass}`}>
                 {Math.round(summary.fleetScore)}%
               </span>
               <Badge variant="secondary" className={summary.tier.badgeClass}>
@@ -258,8 +233,7 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {summary.fullyCompliant} of {summary.total} computers fully
-              compliant
+              {summary.fullyCompliant} of {summary.total} computers fully compliant
             </p>
           </CardContent>
         </Card>
@@ -273,9 +247,7 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
             <div className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
               {summary.fullyCompliant.toLocaleString()}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              No pending updates or errors
-            </p>
+            <p className="text-xs text-muted-foreground mt-1">No pending updates or errors</p>
           </CardContent>
         </Card>
         <Card>
@@ -288,9 +260,7 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
             <div className="text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
               {summary.needingUpdates.toLocaleString()}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Devices with pending installs
-            </p>
+            <p className="text-xs text-muted-foreground mt-1">Devices with pending installs</p>
           </CardContent>
         </Card>
         <Card>
@@ -303,9 +273,7 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
             <div className="text-2xl font-bold tabular-nums text-destructive">
               {summary.withErrors.toLocaleString()}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Devices with failed updates
-            </p>
+            <p className="text-xs text-muted-foreground mt-1">Devices with failed updates</p>
           </CardContent>
         </Card>
       </div>
@@ -383,10 +351,7 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
                 setPage(1);
               }}
             >
-              <SelectTrigger
-                id="clients-target-group-filter"
-                className="w-full"
-              >
+              <SelectTrigger id="clients-target-group-filter" className="w-full">
                 <SelectValue className="truncate">
                   {groupFilter === "all" ? "All target groups" : groupFilter}
                 </SelectValue>
@@ -488,10 +453,7 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
           <TableBody>
             {paginated.length === 0 ? (
               <TableRow>
-                <TableCell
-                  colSpan={10}
-                  className="h-24 text-center text-muted-foreground"
-                >
+                <TableCell colSpan={10} className="h-24 text-center text-muted-foreground">
                   No matching clients found.
                 </TableCell>
               </TableRow>
@@ -520,33 +482,20 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
                       </span>
                     </TableCell>
                     <TableCell className="max-w-[120px] font-mono text-xs text-muted-foreground whitespace-nowrap">
-                      <span
-                        className="block truncate"
-                        title={c.serverName || "-"}
-                      >
+                      <span className="block truncate" title={c.serverName || "-"}>
                         {c.serverName || "-"}
                       </span>
                     </TableCell>
                     <TableCell className="min-w-[110px]">
                       {(() => {
-                        const targetGroups = splitTargetGroups(
-                          c.assignedTargetGroups,
-                        );
+                        const targetGroups = splitTargetGroups(c.assignedTargetGroups);
                         if (targetGroups.length === 0) {
-                          return (
-                            <span className="text-xs text-muted-foreground">
-                              -
-                            </span>
-                          );
+                          return <span className="text-xs text-muted-foreground">-</span>;
                         }
                         return (
                           <div className="flex flex-wrap gap-1">
                             {targetGroups.map((group) => (
-                              <Badge
-                                key={group}
-                                variant="outline"
-                                className="text-xs font-normal"
-                              >
+                              <Badge key={group} variant="outline" className="text-xs font-normal">
                                 {group}
                               </Badge>
                             ))}
@@ -558,10 +507,7 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
                       className="text-right whitespace-nowrap"
                       title={`Installed: ${c.installed.toLocaleString()}, Not Applicable: ${c.notApplicable.toLocaleString()}`}
                     >
-                      <Badge
-                        variant="secondary"
-                        className="bg-emerald-500/15 text-emerald-700"
-                      >
+                      <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-700">
                         {installedOrNa.toLocaleString()}
                       </Badge>
                     </TableCell>
@@ -576,10 +522,7 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
                       )}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
-                      <Badge
-                        variant="secondary"
-                        className={`tabular-nums ${tier.badgeClass}`}
-                      >
+                      <Badge variant="secondary" className={`tabular-nums ${tier.badgeClass}`}>
                         {Math.round(c.complianceScore)}%
                       </Badge>
                     </TableCell>
@@ -617,10 +560,8 @@ export function ClientsTable({ clients }: { clients: ClientRow[] }) {
             </SelectContent>
           </Select>
           <span>
-            Showing{" "}
-            {filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}–
-            {Math.min(currentPage * pageSize, filtered.length)} of{" "}
-            {filtered.length}
+            Showing {filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}–
+            {Math.min(currentPage * pageSize, filtered.length)} of {filtered.length}
           </span>
         </div>
         <div className="flex items-center gap-2">

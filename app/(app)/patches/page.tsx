@@ -31,9 +31,7 @@ export default async function PatchesPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Patches</h1>
-        <p className="text-muted-foreground">
-          Browse the WSUS patch inventory catalog.
-        </p>
+        <p className="text-muted-foreground">Browse the WSUS patch inventory catalog.</p>
       </div>
       <PatchesBrowser
         classifications={classifications.map((c) => c.classification).filter(Boolean)}

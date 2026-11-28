@@ -12,10 +12,7 @@ export async function GET(request: Request) {
   const search = (searchParams.get("search") ?? "").trim();
   const username = searchParams.get("username") ?? "all";
   const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
-  const pageSize = Math.min(
-    100,
-    Math.max(10, Number(searchParams.get("pageSize") ?? "25") || 25)
-  );
+  const pageSize = Math.min(100, Math.max(10, Number(searchParams.get("pageSize") ?? "25") || 25));
   const where = {
     ...(username !== "all" ? { username } : {}),
     ...(search

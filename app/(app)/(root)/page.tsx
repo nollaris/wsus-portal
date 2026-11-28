@@ -10,13 +10,7 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatBangkokTimestamp } from "@/lib/format";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -97,12 +91,9 @@ export default async function DashboardPage() {
   const stateMap = new Map(
     stateGroups.map((g) => [g.installationState, g._count.installationState])
   );
-  const installedCount =
-    stateMap.get("Installed") ?? (clientSummaryAgg._sum.installedCount ?? 0);
-  const notInstalledCount =
-    stateMap.get("NotInstalled") ?? (clientSummaryAgg._sum.neededCount ?? 0);
-  const failedCount =
-    stateMap.get("Failed") ?? (clientSummaryAgg._sum.failedCount ?? 0);
+  const installedCount = stateMap.get("Installed") ?? clientSummaryAgg._sum.installedCount ?? 0;
+  const notInstalledCount = stateMap.get("NotInstalled") ?? clientSummaryAgg._sum.neededCount ?? 0;
+  const failedCount = stateMap.get("Failed") ?? clientSummaryAgg._sum.failedCount ?? 0;
 
   const stateData = stateGroups.map((g) => ({
     state: g.installationState,
@@ -130,8 +121,7 @@ export default async function DashboardPage() {
       notInstalled: 0,
     };
     if (row.installationState === "Failed") existing.failed += row._count.id;
-    if (row.installationState === "NotInstalled")
-      existing.notInstalled += row._count.id;
+    if (row.installationState === "NotInstalled") existing.notInstalled += row._count.id;
     clientAgg.set(row.computerTargetId, existing);
   }
   const attentionClients = Array.from(clientAgg.values())
@@ -158,9 +148,7 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalClients}</div>
-            <p className="text-xs text-muted-foreground">
-              Active Windows endpoints
-            </p>
+            <p className="text-xs text-muted-foreground">Active Windows endpoints</p>
           </CardContent>
         </Card>
 
@@ -170,9 +158,7 @@ export default async function DashboardPage() {
             <ShieldAlert className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {totalPatches.toLocaleString()}
-            </div>
+            <div className="text-2xl font-bold">{totalPatches.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground">
               {approvedPatches.toLocaleString()} approved for deployment
             </p>
@@ -181,23 +167,14 @@ export default async function DashboardPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">
-              Installed / Pending
-            </CardTitle>
+            <CardTitle className="text-sm font-medium">Installed / Pending</CardTitle>
             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {installedCount.toLocaleString()}
-            </div>
+            <div className="text-2xl font-bold">{installedCount.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground">
-              <span className="text-amber-600 font-medium">
-                {notInstalledCount} not installed
-              </span>{" "}
-              &middot;{" "}
-              <span className="text-destructive font-medium">
-                {failedCount} failed
-              </span>
+              <span className="text-amber-600 font-medium">{notInstalledCount} not installed</span>{" "}
+              &middot; <span className="text-destructive font-medium">{failedCount} failed</span>
             </p>
           </CardContent>
         </Card>
@@ -209,9 +186,7 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="flex items-center gap-2">
-              <span className="text-2xl font-bold">
-                {latestSync?.result ?? "N/A"}
-              </span>
+              <span className="text-2xl font-bold">{latestSync?.result ?? "N/A"}</span>
               {latestSync?.result === "Succeeded" && (
                 <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-700">
                   Healthy
@@ -239,9 +214,7 @@ export default async function DashboardPage() {
                 <AlertTriangle className="h-4 w-4 text-amber-500" />
                 Clients Needing Attention
               </CardTitle>
-              <CardDescription>
-                Top endpoints with failed or pending updates
-              </CardDescription>
+              <CardDescription>Top endpoints with failed or pending updates</CardDescription>
             </div>
             <Link
               href="/clients"
@@ -263,10 +236,7 @@ export default async function DashboardPage() {
                 {attentionClients.map((c) => (
                   <TableRow key={c.id}>
                     <TableCell className="font-medium">
-                      <Link
-                        href={`/clients/${c.id}`}
-                        className="hover:underline text-primary"
-                      >
+                      <Link href={`/clients/${c.id}`} className="hover:underline text-primary">
                         {c.name}
                       </Link>
                     </TableCell>
@@ -316,9 +286,7 @@ export default async function DashboardPage() {
                       {formatBangkokTimestamp(s.startTime)}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">
-                        {s.startedManually ? "Manual" : "Scheduled"}
-                      </Badge>
+                      <Badge variant="outline">{s.startedManually ? "Manual" : "Scheduled"}</Badge>
                     </TableCell>
                     <TableCell className="text-right">
                       <Badge

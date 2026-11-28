@@ -1,13 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  AlertCircle,
-  ChevronLeft,
-  ChevronRight,
-  Search,
-  SlidersHorizontal,
-} from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -59,11 +53,7 @@ const STATE_BADGE: Record<string, string> = {
 };
 
 type PatchSortKey =
-  | "updateTitle"
-  | "kbArticle"
-  | "classification"
-  | "approvalAction"
-  | "installationState";
+  "updateTitle" | "kbArticle" | "classification" | "approvalAction" | "installationState";
 
 export function ClientPatchesTable({ patches }: { patches: ClientPatchRow[] }) {
   const [search, setSearch] = useState("");
@@ -72,9 +62,7 @@ export function ClientPatchesTable({ patches }: { patches: ClientPatchRow[] }) {
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [selectedFailure, setSelectedFailure] = useState<ClientPatchRow | null>(
-    null
-  );
+  const [selectedFailure, setSelectedFailure] = useState<ClientPatchRow | null>(null);
 
   function handleSort(key: PatchSortKey) {
     if (sortKey === key) {
@@ -167,10 +155,7 @@ export function ClientPatchesTable({ patches }: { patches: ClientPatchRow[] }) {
                 setPage(1);
               }}
             >
-              <SelectTrigger
-                id="client-patches-state-filter"
-                className="w-full"
-              >
+              <SelectTrigger id="client-patches-state-filter" className="w-full">
                 <SelectValue className="truncate">
                   {stateFilter === "all" ? "All states" : stateFilter}
                 </SelectValue>
@@ -195,11 +180,41 @@ export function ClientPatchesTable({ patches }: { patches: ClientPatchRow[] }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <SortableTableHead label="Update Title" sortKey="updateTitle" activeKey={sortKey} dir={sortDir} onSort={handleSort} />
-              <SortableTableHead label="KB" sortKey="kbArticle" activeKey={sortKey} dir={sortDir} onSort={handleSort} />
-              <SortableTableHead label="Classification" sortKey="classification" activeKey={sortKey} dir={sortDir} onSort={handleSort} />
-              <SortableTableHead label="Approval" sortKey="approvalAction" activeKey={sortKey} dir={sortDir} onSort={handleSort} />
-              <SortableTableHead label="State" sortKey="installationState" activeKey={sortKey} dir={sortDir} onSort={handleSort} />
+              <SortableTableHead
+                label="Update Title"
+                sortKey="updateTitle"
+                activeKey={sortKey}
+                dir={sortDir}
+                onSort={handleSort}
+              />
+              <SortableTableHead
+                label="KB"
+                sortKey="kbArticle"
+                activeKey={sortKey}
+                dir={sortDir}
+                onSort={handleSort}
+              />
+              <SortableTableHead
+                label="Classification"
+                sortKey="classification"
+                activeKey={sortKey}
+                dir={sortDir}
+                onSort={handleSort}
+              />
+              <SortableTableHead
+                label="Approval"
+                sortKey="approvalAction"
+                activeKey={sortKey}
+                dir={sortDir}
+                onSort={handleSort}
+              />
+              <SortableTableHead
+                label="State"
+                sortKey="installationState"
+                activeKey={sortKey}
+                dir={sortDir}
+                onSort={handleSort}
+              />
               <TableHead className="text-right">Reason</TableHead>
             </TableRow>
           </TableHeader>
@@ -224,10 +239,7 @@ export function ClientPatchesTable({ patches }: { patches: ClientPatchRow[] }) {
                   <TableCell className="text-xs">{p.classification}</TableCell>
                   <TableCell className="text-xs">{p.approvalAction}</TableCell>
                   <TableCell>
-                    <Badge
-                      variant="secondary"
-                      className={STATE_BADGE[p.installationState] || ""}
-                    >
+                    <Badge variant="secondary" className={STATE_BADGE[p.installationState] || ""}>
                       {p.installationState}
                     </Badge>
                   </TableCell>
@@ -274,10 +286,8 @@ export function ClientPatchesTable({ patches }: { patches: ClientPatchRow[] }) {
             </SelectContent>
           </Select>
           <span>
-            Showing{" "}
-            {filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}–
-            {Math.min(currentPage * pageSize, filtered.length)} of{" "}
-            {filtered.length}
+            Showing {filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}–
+            {Math.min(currentPage * pageSize, filtered.length)} of {filtered.length}
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -315,9 +325,7 @@ export function ClientPatchesTable({ patches }: { patches: ClientPatchRow[] }) {
               <AlertCircle className="h-5 w-5" />
               Update Failure Reason
             </DialogTitle>
-            <DialogDescription>
-              {selectedFailure?.updateTitle}
-            </DialogDescription>
+            <DialogDescription>{selectedFailure?.updateTitle}</DialogDescription>
           </DialogHeader>
           {selectedFailure && (
             <div className="space-y-3 text-sm">
@@ -345,10 +353,9 @@ export function ClientPatchesTable({ patches }: { patches: ClientPatchRow[] }) {
                   </p>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    No error event was found in WSUS Event History for this
-                    update. If you recently updated the WSUS API on the server,
-                    run Sync again from the Sync &amp; Servers page, or check
-                    the Windows Update Event Log on the client machine.
+                    No error event was found in WSUS Event History for this update. If you recently
+                    updated the WSUS API on the server, run Sync again from the Sync &amp; Servers
+                    page, or check the Windows Update Event Log on the client machine.
                   </p>
                 )}
               </div>

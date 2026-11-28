@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { ClientsTable, type ClientRow } from "./_components/clients-table";
-import { computeDeviceCompliance, resolveClientOsVersion, type OsPatchHint } from "./_lib/wsus-compliance";
+import {
+  computeDeviceCompliance,
+  resolveClientOsVersion,
+  type OsPatchHint,
+} from "./_lib/wsus-compliance";
 
 export const instant = false;
 
@@ -93,8 +97,7 @@ export default async function ClientsPage() {
           failed: patchCountsEntry?.failed ?? 0,
           unknown: patchCountsEntry?.unknown ?? 0,
         };
-    const { applicable, score, isFullyCompliant } =
-      computeDeviceCompliance(counts);
+    const { applicable, score, isFullyCompliant } = computeDeviceCompliance(counts);
     return {
       serverName: c.serverName,
       computerTargetId: c.computerTargetId,

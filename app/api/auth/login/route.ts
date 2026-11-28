@@ -6,31 +6,21 @@ import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const username =
-      typeof body?.username === "string" ? body.username.trim() : "";
+    const username = typeof body?.username === "string" ? body.username.trim() : "";
     const password = typeof body?.password === "string" ? body.password : "";
 
     if (!username || !password) {
-      return NextResponse.json(
-        { error: "Username and password are required." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Username and password are required." }, { status: 400 });
     }
 
     const user = await prisma.user.findUnique({ where: { username } });
     if (!user) {
-      return NextResponse.json(
-        { error: "Invalid username or password." },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: "Invalid username or password." }, { status: 401 });
     }
 
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
-      return NextResponse.json(
-        { error: "Invalid username or password." },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: "Invalid username or password." }, { status: 401 });
     }
 
     const token = await signSessionToken({
@@ -54,9 +44,6 @@ export async function POST(request: Request) {
     return response;
   } catch (error) {
     console.error("Login error:", error);
-    return NextResponse.json(
-      { error: "Authentication failed." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Authentication failed." }, { status: 500 });
   }
 }

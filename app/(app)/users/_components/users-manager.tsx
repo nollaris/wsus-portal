@@ -16,23 +16,11 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import {
-  ROLES,
-  ROLE_DESCRIPTIONS,
-  ROLE_LABELS,
-  normalizeRole,
-  type Role,
-} from "@/lib/rbac";
+import { ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS, normalizeRole, type Role } from "@/lib/rbac";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -100,10 +88,7 @@ function RoleBadge({ role }: { role: string }) {
   );
 }
 
-export function UsersManager({
-  initialUsers,
-  currentUserId,
-}: UsersManagerProps) {
+export function UsersManager({ initialUsers, currentUserId }: UsersManagerProps) {
   const router = useRouter();
   const [users, setUsers] = React.useState<UserItem[]>(initialUsers);
   const [feedback, setFeedback] = React.useState<{
@@ -128,10 +113,7 @@ export function UsersManager({
   const [deleteUser, setDeleteUser] = React.useState<UserItem | null>(null);
   const [deleteBusy, setDeleteBusy] = React.useState(false);
 
-  const adminCount = React.useMemo(
-    () => users.filter((u) => u.role === "admin").length,
-    [users]
-  );
+  const adminCount = React.useMemo(() => users.filter((u) => u.role === "admin").length, [users]);
 
   async function refreshUsers() {
     const res = await fetch("/api/users");
@@ -263,9 +245,7 @@ export function UsersManager({
   return (
     <div className="space-y-6">
       {feedback && (
-        <Alert
-          variant={feedback.type === "error" ? "destructive" : "default"}
-        >
+        <Alert variant={feedback.type === "error" ? "destructive" : "default"}>
           {feedback.type === "success" ? (
             <CheckCircle2 className="size-4" />
           ) : (
@@ -402,9 +382,7 @@ export function UsersManager({
                 <Shield className="size-4" />
                 Create User Account
               </DialogTitle>
-              <DialogDescription>
-                Add a new user and assign their RBAC role.
-              </DialogDescription>
+              <DialogDescription>Add a new user and assign their RBAC role.</DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
@@ -453,9 +431,7 @@ export function UsersManager({
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-muted-foreground">
-                  {ROLE_DESCRIPTIONS[newRole]}
-                </p>
+                <p className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[newRole]}</p>
               </div>
             </div>
             <DialogFooter>
@@ -493,9 +469,7 @@ export function UsersManager({
                 <KeyRound className="size-4" />
                 Edit User: {editUser?.username}
               </DialogTitle>
-              <DialogDescription>
-                Update role assignment or set a new password.
-              </DialogDescription>
+              <DialogDescription>Update role assignment or set a new password.</DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
@@ -523,15 +497,11 @@ export function UsersManager({
                     You cannot change your own admin role.
                   </p>
                 ) : (
-                  <p className="text-xs text-muted-foreground">
-                    {ROLE_DESCRIPTIONS[editRole]}
-                  </p>
+                  <p className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[editRole]}</p>
                 )}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit-password">
-                  New Password (optional)
-                </Label>
+                <Label htmlFor="edit-password">New Password (optional)</Label>
                 <Input
                   id="edit-password"
                   type="password"
@@ -576,10 +546,8 @@ export function UsersManager({
             <DialogTitle>Delete User Account?</DialogTitle>
             <DialogDescription>
               Are you sure you want to permanently delete{" "}
-              <span className="font-semibold text-foreground">
-                {deleteUser?.username}
-              </span>
-              ? This user will immediately lose access to the WSUS Portal.
+              <span className="font-semibold text-foreground">{deleteUser?.username}</span>? This
+              user will immediately lose access to the WSUS Portal.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

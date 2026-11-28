@@ -16,12 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -29,13 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SortableTableHead, type SortDir } from "@/components/sortable-table-head";
 import { formatKbArticle } from "@/lib/format";
@@ -150,15 +139,7 @@ export function PatchesBrowser({
     } finally {
       setLoading(false);
     }
-  }, [
-    page,
-    debouncedSearch,
-    serverFilter,
-    classification,
-    severity,
-    approved,
-    invSort,
-  ]);
+  }, [page, debouncedSearch, serverFilter, classification, severity, approved, invSort]);
 
   useEffect(() => {
     fetchData();
@@ -206,9 +187,7 @@ export function PatchesBrowser({
       <section aria-label="Patch inventory statistics" className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-sm font-semibold">Inventory overview</h2>
-          <p className="text-xs text-muted-foreground">
-            Counts update with the active filters
-          </p>
+          <p className="text-xs text-muted-foreground">Counts update with the active filters</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {statCards.map((stat) => {
@@ -309,14 +288,9 @@ export function PatchesBrowser({
                 setPage(1);
               }}
             >
-              <SelectTrigger
-                id="patches-classification-filter"
-                className="w-full"
-              >
+              <SelectTrigger id="patches-classification-filter" className="w-full">
                 <SelectValue className="truncate">
-                  {classification === "all"
-                    ? "All classifications"
-                    : classification}
+                  {classification === "all" ? "All classifications" : classification}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -393,93 +367,128 @@ export function PatchesBrowser({
         </div>
       </section>
 
-        <div className="rounded-md border bg-background min-w-0 overflow-hidden">
-          <Table className="[&_th]:px-2.5 [&_td]:px-2.5">
-              <TableHeader>
-                <TableRow>
-                  <SortableTableHead label="Title" sortKey="title" activeKey={invSort.key} dir={invSort.dir} onSort={handleInvSort} />
-                  <SortableTableHead label="KB" sortKey="kbArticle" activeKey={invSort.key} dir={invSort.dir} onSort={handleInvSort} />
-                  <SortableTableHead label="Classification" sortKey="classification" activeKey={invSort.key} dir={invSort.dir} onSort={handleInvSort} />
-                  <SortableTableHead label="Severity" sortKey="msrcSeverity" activeKey={invSort.key} dir={invSort.dir} onSort={handleInvSort} />
-                  <SortableTableHead label="Approval" sortKey="isApproved" activeKey={invSort.key} dir={invSort.dir} onSort={handleInvSort} />
-                  <SortableTableHead label="Superseded" sortKey="isSuperseded" activeKey={invSort.key} dir={invSort.dir} onSort={handleInvSort} />
+      <div className="rounded-md border bg-background min-w-0 overflow-hidden">
+        <Table className="[&_th]:px-2.5 [&_td]:px-2.5">
+          <TableHeader>
+            <TableRow>
+              <SortableTableHead
+                label="Title"
+                sortKey="title"
+                activeKey={invSort.key}
+                dir={invSort.dir}
+                onSort={handleInvSort}
+              />
+              <SortableTableHead
+                label="KB"
+                sortKey="kbArticle"
+                activeKey={invSort.key}
+                dir={invSort.dir}
+                onSort={handleInvSort}
+              />
+              <SortableTableHead
+                label="Classification"
+                sortKey="classification"
+                activeKey={invSort.key}
+                dir={invSort.dir}
+                onSort={handleInvSort}
+              />
+              <SortableTableHead
+                label="Severity"
+                sortKey="msrcSeverity"
+                activeKey={invSort.key}
+                dir={invSort.dir}
+                onSort={handleInvSort}
+              />
+              <SortableTableHead
+                label="Approval"
+                sortKey="isApproved"
+                activeKey={invSort.key}
+                dir={invSort.dir}
+                onSort={handleInvSort}
+              />
+              <SortableTableHead
+                label="Superseded"
+                sortKey="isSuperseded"
+                activeKey={invSort.key}
+                dir={invSort.dir}
+                onSort={handleInvSort}
+              />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              Array.from({ length: 8 }).map((_, idx) => (
+                <TableRow key={idx}>
+                  <TableCell colSpan={6}>
+                    <Skeleton className="h-6 w-full" />
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  Array.from({ length: 8 }).map((_, idx) => (
-                    <TableRow key={idx}>
-                      <TableCell colSpan={6}>
-                        <Skeleton className="h-6 w-full" />
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : inventoryItems.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
-                      No patches match your filters.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  inventoryItems.map((p) => (
-                    <TableRow key={p.updateId}>
-                      <TableCell className="max-w-[240px] lg:max-w-sm xl:max-w-md whitespace-normal font-medium">
-                        <Link
-                          href={`/patches/${encodeURIComponent(p.updateId)}`}
-                          className="line-clamp-2 text-primary hover:underline"
-                          title={p.title}
-                        >
-                          {p.title}
-                        </Link>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {formatKbArticle(p.kbArticle)}
-                      </TableCell>
-                      <TableCell className="text-xs">{p.classification}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant="secondary"
-                          className={SEVERITY_BADGE[p.msrcSeverity] || ""}
-                        >
-                          {p.msrcSeverity}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {p.isApproved ? (
-                          <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-700">
-                            Approved
-                          </Badge>
-                        ) : p.isDeclined ? (
-                          <Badge variant="outline" className="text-muted-foreground">
-                            Declined
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="text-amber-700 border-amber-500/30 bg-amber-500/10">
-                            Not Approved
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {p.isSuperseded ? (
-                          <Badge variant="outline" className="text-xs">
-                            Superseded
-                          </Badge>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">-</span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
+              ))
+            ) : inventoryItems.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
+                  No patches match your filters.
+                </TableCell>
+              </TableRow>
+            ) : (
+              inventoryItems.map((p) => (
+                <TableRow key={p.updateId}>
+                  <TableCell className="max-w-[240px] lg:max-w-sm xl:max-w-md whitespace-normal font-medium">
+                    <Link
+                      href={`/patches/${encodeURIComponent(p.updateId)}`}
+                      className="line-clamp-2 text-primary hover:underline"
+                      title={p.title}
+                    >
+                      {p.title}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="font-mono text-xs">
+                    {formatKbArticle(p.kbArticle)}
+                  </TableCell>
+                  <TableCell className="text-xs">{p.classification}</TableCell>
+                  <TableCell>
+                    <Badge variant="secondary" className={SEVERITY_BADGE[p.msrcSeverity] || ""}>
+                      {p.msrcSeverity}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {p.isApproved ? (
+                      <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-700">
+                        Approved
+                      </Badge>
+                    ) : p.isDeclined ? (
+                      <Badge variant="outline" className="text-muted-foreground">
+                        Declined
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="text-amber-700 border-amber-500/30 bg-amber-500/10"
+                      >
+                        Not Approved
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {p.isSuperseded ? (
+                      <Badge variant="outline" className="text-xs">
+                        Superseded
+                      </Badge>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">-</span>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
 
       {/* Pagination */}
       <div className="flex items-center justify-between text-xs text-muted-foreground">
         <span>
-          Total: {total.toLocaleString()} records &middot; Page {page} of{" "}
-          {totalPages}
+          Total: {total.toLocaleString()} records &middot; Page {page} of {totalPages}
         </span>
         <div className="flex items-center gap-2">
           <Button

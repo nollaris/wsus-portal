@@ -12,8 +12,7 @@ export async function GET(request: Request) {
   const approved = searchParams.get("approved") ?? "all";
   const state = searchParams.get("state") ?? "all";
   const sortBy = searchParams.get("sortBy") ?? "";
-  const sortDir: Prisma.SortOrder =
-    searchParams.get("sortDir") === "asc" ? "asc" : "desc";
+  const sortDir: Prisma.SortOrder = searchParams.get("sortDir") === "asc" ? "asc" : "desc";
   const page = Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1);
   const pageSize = Math.min(
     100,
@@ -45,9 +44,7 @@ export async function GET(request: Request) {
     }
 
     const whereClause =
-      conditions.length > 0
-        ? Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}`
-        : Prisma.empty;
+      conditions.length > 0 ? Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}` : Prisma.empty;
 
     const INVENTORY_SORT_COLUMNS: Record<string, string> = {
       title: '"title"',
@@ -183,10 +180,11 @@ export async function GET(request: Request) {
     "classification",
     "installationState",
   ]);
-  const statusOrderBy: Prisma.ClientPatchStatusOrderByWithRelationInput[] =
-    STATUS_SORT_FIELDS.has(sortBy)
-      ? [{ [sortBy]: sortDir }, { updateTitle: "asc" }]
-      : [{ computerName: "asc" }, { updateTitle: "asc" }];
+  const statusOrderBy: Prisma.ClientPatchStatusOrderByWithRelationInput[] = STATUS_SORT_FIELDS.has(
+    sortBy
+  )
+    ? [{ [sortBy]: sortDir }, { updateTitle: "asc" }]
+    : [{ computerName: "asc" }, { updateTitle: "asc" }];
 
   const [items, total] = await Promise.all([
     prisma.clientPatchStatus.findMany({

@@ -41,20 +41,17 @@ export async function callWsusApi<T>(
   path: string,
   options: { method?: "GET" | "POST"; body?: object } = {}
 ): Promise<T> {
-  const response = await fetch(
-    `${server.baseUrl.trim().replace(/\/+$/, "")}${path}`,
-    {
-      method: options.method ?? "GET",
-      headers: {
-        Accept: "application/json",
-        "X-Api-Key": server.apiKey,
-        ...(options.body ? { "Content-Type": "application/json" } : {}),
-      },
-      body: options.body ? JSON.stringify(options.body) : undefined,
-      cache: "no-store",
-      signal: AbortSignal.timeout(60_000),
-    }
-  );
+  const response = await fetch(`${server.baseUrl.trim().replace(/\/+$/, "")}${path}`, {
+    method: options.method ?? "GET",
+    headers: {
+      Accept: "application/json",
+      "X-Api-Key": server.apiKey,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+    cache: "no-store",
+    signal: AbortSignal.timeout(60_000),
+  });
 
   const text = await response.text();
   let envelope: WsusApiEnvelope<T> | null = null;
@@ -66,10 +63,7 @@ export async function callWsusApi<T>(
     }
   }
   if (!response.ok || !envelope?.success) {
-    throw new Error(
-      envelope?.error?.message ??
-        `WSUS API returned HTTP ${response.status}.`
-    );
+    throw new Error(envelope?.error?.message ?? `WSUS API returned HTTP ${response.status}.`);
   }
   return envelope.data;
 }

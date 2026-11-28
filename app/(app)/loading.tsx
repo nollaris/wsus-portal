@@ -1,8 +1,4 @@
-import {
-  KpiCardsSkeleton,
-  PageHeaderSkeleton,
-  TableSkeleton,
-} from "./_components/page-skeletons";
+import { KpiCardsSkeleton, PageHeaderSkeleton, TableSkeleton } from "./_components/page-skeletons";
 
 export default function AppLoading() {
   return (

@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth";
-import {
-  checkAndUpdateServerDataVersion,
-  getDataVersion,
-} from "@/lib/data-version";
+import { checkAndUpdateServerDataVersion, getDataVersion } from "@/lib/data-version";
 
 export async function GET() {
   const session = await getSession();

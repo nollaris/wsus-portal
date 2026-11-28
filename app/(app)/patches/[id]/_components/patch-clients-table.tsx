@@ -2,13 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Monitor,
-  Search,
-  SlidersHorizontal,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Monitor, Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,13 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { SortableTableHead, type SortDir } from "@/components/sortable-table-head";
 
 export interface PatchClientStatusRow {
@@ -47,11 +35,7 @@ const STATE_BADGE: Record<string, string> = {
 };
 
 type ClientSortKey =
-  | "computerName"
-  | "serverName"
-  | "ipAddress"
-  | "approvalAction"
-  | "installationState";
+  "computerName" | "serverName" | "ipAddress" | "approvalAction" | "installationState";
 
 function compareStrings(a: string, b: string) {
   const la = a.toLowerCase();
@@ -63,11 +47,7 @@ function compareStrings(a: string, b: string) {
   return 0;
 }
 
-export function PatchClientsTable({
-  clientStatuses,
-}: {
-  clientStatuses: PatchClientStatusRow[];
-}) {
+export function PatchClientsTable({ clientStatuses }: { clientStatuses: PatchClientStatusRow[] }) {
   const [search, setSearch] = useState("");
   const [stateFilter, setStateFilter] = useState("all");
   const [sortKey, setSortKey] = useState<ClientSortKey>("installationState");
@@ -167,10 +147,7 @@ export function PatchClientsTable({
                 setPage(1);
               }}
             >
-              <SelectTrigger
-                id="patch-clients-state-filter"
-                className="w-full"
-              >
+              <SelectTrigger id="patch-clients-state-filter" className="w-full">
                 <SelectValue className="truncate">
                   {stateFilter === "all" ? "All states" : stateFilter}
                 </SelectValue>
@@ -260,10 +237,7 @@ export function PatchClientsTable({
                   <TableCell className="font-mono text-xs">{c.ipAddress}</TableCell>
                   <TableCell className="text-xs">{c.approvalAction}</TableCell>
                   <TableCell className="text-right">
-                    <Badge
-                      variant="secondary"
-                      className={STATE_BADGE[c.installationState] || ""}
-                    >
+                    <Badge variant="secondary" className={STATE_BADGE[c.installationState] || ""}>
                       {c.installationState}
                     </Badge>
                   </TableCell>
@@ -294,10 +268,8 @@ export function PatchClientsTable({
             </SelectContent>
           </Select>
           <span>
-            Showing{" "}
-            {filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}–
-            {Math.min(currentPage * pageSize, filtered.length)} of{" "}
-            {filtered.length}
+            Showing {filtered.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}–
+            {Math.min(currentPage * pageSize, filtered.length)} of {filtered.length}
           </span>
         </div>
         <div className="flex items-center gap-2">

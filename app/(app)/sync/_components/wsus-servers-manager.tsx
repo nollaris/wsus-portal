@@ -18,13 +18,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -74,15 +68,11 @@ export function WsusServersManager({
     servers: WsusServerItem[];
   } | null>(null);
   const servers =
-    serverSnapshot?.key === initialServersKey
-      ? serverSnapshot.servers
-      : initialServers;
+    serverSnapshot?.key === initialServersKey ? serverSnapshot.servers : initialServers;
   const [dialogOpen, setDialogOpen] = React.useState(false);
 
   const [name, setName] = React.useState("");
-  const [baseUrl, setBaseUrl] = React.useState(
-    "http://wsus-hq.corp.local:8530/wsus-api/api/v1",
-  );
+  const [baseUrl, setBaseUrl] = React.useState("http://wsus-hq.corp.local:8530/wsus-api/api/v1");
   const [apiKey, setApiKey] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
 
@@ -156,15 +146,12 @@ export function WsusServersManager({
     }
   }
 
-  const syncingCount = servers.filter(
-    (server) => server.lastStatus === "Syncing",
-  ).length;
+  const syncingCount = servers.filter((server) => server.lastStatus === "Syncing").length;
   const healthyCount = servers.filter(
-    (server) => server.enabled && server.lastStatus === "Success",
+    (server) => server.enabled && server.lastStatus === "Success"
   ).length;
   const failedCount = servers.filter(
-    (server) =>
-      server.lastStatus === "Failed" || server.lastStatus === "Partial",
+    (server) => server.lastStatus === "Failed" || server.lastStatus === "Partial"
   ).length;
 
   const stats = [
@@ -195,9 +182,7 @@ export function WsusServersManager({
       description: failedCount > 0 ? "Failed last synchronization" : "No sync errors",
       icon: XCircle,
       iconClass:
-        failedCount > 0
-          ? "bg-destructive/10 text-destructive"
-          : "bg-muted text-muted-foreground",
+        failedCount > 0 ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground",
     },
   ];
 
@@ -228,12 +213,8 @@ export function WsusServersManager({
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold tabular-nums">
-                  {stat.value}
-                </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {stat.description}
-                </p>
+                <div className="text-2xl font-bold tabular-nums">{stat.value}</div>
+                <p className="mt-1 text-xs text-muted-foreground">{stat.description}</p>
               </CardContent>
             </Card>
           );
@@ -309,24 +290,17 @@ export function WsusServersManager({
                           required
                         />
                         <p className="text-xs text-muted-foreground">
-                          Saved in the portal database and never shown again.
-                          You only need to enter it when adding a server or
-                          replacing its key.
+                          Saved in the portal database and never shown again. You only need to enter
+                          it when adding a server or replacing its key.
                         </p>
                       </div>
                     </div>
                     <DialogFooter>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setDialogOpen(false)}
-                      >
+                      <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
                         Cancel
                       </Button>
                       <Button type="submit" disabled={submitting}>
-                        {submitting && (
-                          <Loader2 className="mr-2 size-4 animate-spin" />
-                        )}
+                        {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
                         Save server
                       </Button>
                     </DialogFooter>
@@ -361,10 +335,7 @@ export function WsusServersManager({
                   {servers.map((srv) => (
                     <TableRow key={srv.id}>
                       <TableCell>
-                        <Link
-                          href={`/sync/${srv.id}`}
-                          className="font-medium hover:underline"
-                        >
+                        <Link href={`/sync/${srv.id}`} className="font-medium hover:underline">
                           {srv.name}
                         </Link>
                       </TableCell>
@@ -420,10 +391,12 @@ export function WsusServersManager({
                                       ? "Failed"
                                       : (srv.lastStatus ?? "Not synced")}
                           </Badge>
-                          {(srv.lastStatus === "Failed" ||
-                            srv.lastStatus === "Partial") &&
+                          {(srv.lastStatus === "Failed" || srv.lastStatus === "Partial") &&
                             srv.lastError && (
-                              <p className="max-w-xs truncate text-xs text-muted-foreground" title={srv.lastError}>
+                              <p
+                                className="max-w-xs truncate text-xs text-muted-foreground"
+                                title={srv.lastError}
+                              >
                                 {srv.lastError}
                               </p>
                             )}
