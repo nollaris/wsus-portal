@@ -7,7 +7,7 @@ Administrators can create computer groups, add computers to groups, start upstre
 Before using scheduled approvals or the user-action Logs page on an existing installation, apply pending additive migrations with:
 
 ```bash
-pnpm --filter @wsus-app/web exec prisma migrate deploy
+pnpm prisma migrate deploy
 ```
 
 The Logs page records user-initiated portal operations, including sync requests, approvals, and configuration changes. Background WSUS status updates are not treated as user actions.

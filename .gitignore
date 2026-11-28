@@ -10,11 +10,15 @@ node_modules/
 !.yarn/releases
 !.yarn/versions
 
-# turborepo & build outputs
-.turbo/
+# build outputs
 dist/
 build/
 out/
+.swc/
+
+# formatting & linting caches
+.prettiercache
+.eslintcache
 
 # next.js
 .next/

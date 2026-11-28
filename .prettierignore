@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+generated/
+coverage/
+pnpm-lock.yaml
+wsus/
+next-env.d.ts
+*.tsbuildinfo
+prisma/migrations/
