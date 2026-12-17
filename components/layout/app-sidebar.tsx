@@ -46,52 +46,36 @@ export function AppSidebar({ dataSource }: { dataSource: DataSourceInfo }) {
 
   return (
     <Sidebar collapsible="icon" data-print-hide="true">
-      <SidebarHeader className="px-3 py-3 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:py-3">
-        <Link
-          href="/"
-          aria-label="WSUS Central Home"
-          className="flex items-center gap-2.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0"
-        >
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <ShieldCheck className="size-4" />
-          </div>
-          <div className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="truncate text-sm font-semibold tracking-tight text-sidebar-foreground">
-              WSUS Central
-            </span>
-            <span className="truncate text-[11px] text-muted-foreground">Fleet Monitoring</span>
-          </div>
-        </Link>
+      <SidebarHeader className="py-2.5">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              render={<Link href="/" aria-label="WSUS Central Home" />}
+              tooltip="WSUS Central"
+              className="p-0 group-data-[collapsible=icon]:p-0!"
+            >
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                <ShieldCheck className="size-4" />
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col justify-center pr-2">
+                <span className="truncate text-sm leading-4 font-semibold tracking-tight text-sidebar-foreground">
+                  WSUS Central
+                </span>
+                <span className="truncate text-[11px] leading-4 text-muted-foreground">
+                  Fleet Monitoring
+                </span>
+              </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
 
       <SidebarContent className="pt-1">
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {MONITORING_ROUTES.map((item) => {
+              {[...MONITORING_ROUTES, ...SYSTEM_ROUTES].map((item) => {
                 const Icon = NAV_ICONS[item.key] ?? LayoutDashboard;
-                return (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton
-                      render={<Link href={item.href} />}
-                      isActive={isActive(item.href)}
-                      tooltip={item.title}
-                    >
-                      <Icon className="size-4" />
-                      <span>{item.title}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup className="pt-1">
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {SYSTEM_ROUTES.map((item) => {
-                const Icon = NAV_ICONS[item.key] ?? Settings;
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton
