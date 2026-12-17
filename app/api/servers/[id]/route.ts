@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
-import { getWsusRepository } from "@/lib/repositories";
-import { getServerDetail } from "@/lib/services/wsus-service";
-import { wsusServerUpdateSchema } from "@/lib/validation/schemas";
+import { getWsusRepository } from "@/server/repositories";
+import { wsusServerUpdateSchema } from "@/lib/validations/schemas";
 
 export async function GET(
   _request: NextRequest,
@@ -10,11 +9,12 @@ export async function GET(
 ) {
   await connection();
   const { id } = await context.params;
-  const detail = await getServerDetail(id);
-  if (!detail) {
+  const repo = await getWsusRepository();
+  const server = await repo.getServerById(id);
+  if (!server) {
     return NextResponse.json({ error: "WSUS server not found" }, { status: 404 });
   }
-  return NextResponse.json(detail);
+  return NextResponse.json({ server });
 }
 
 export async function PATCH(

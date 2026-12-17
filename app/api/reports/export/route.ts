@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
 import ExcelJS from "exceljs";
-import { getReportData } from "@/lib/services/wsus-service";
-import { reportQuerySchema } from "@/lib/validation/schemas";
+import { getReportData } from "@/server/services/monitoring-service";
+import { reportQuerySchema } from "@/lib/validations/schemas";
 
 function escapeCsvCell(value: string | number | boolean | undefined): string {
   const str = value === undefined ? "" : String(value);

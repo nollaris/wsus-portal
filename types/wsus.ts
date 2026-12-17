@@ -25,6 +25,8 @@ export type ComplianceLevel =
 
 export type ApprovalStatus = "approved" | "not_approved" | "declined";
 
+export type ApprovalConsensus = "all_approved" | "partial" | "not_approved" | "declined";
+
 export type InstallationStatus =
   | "installed"
   | "needed"
@@ -208,42 +210,54 @@ export interface WsusDataset {
   systemSettings: SystemSettingRecord[];
 }
 
-// Derived / Computed Views
+// Centralized Monitoring Views & Metrics
 
-export interface KpiMetric {
+export type SemanticStatus = "success" | "warning" | "danger" | "info" | "neutral";
+
+export interface CriticalIssueItem {
   id: string;
-  label: string;
-  value: number;
-  displayValue: string;
-  delta: number;
-  deltaLabel: string;
-  trendDirection: "up" | "down" | "neutral";
-  isPositiveTrend: boolean;
-  status: "success" | "warning" | "danger" | "info" | "neutral";
-  subtitle: string;
-  sparkline: number[];
+  severity: "critical" | "warning";
+  title: string;
+  detail: string;
+  href: string;
+  actionLabel: string;
 }
 
-export interface ServerHealthSummary extends WsusServerRecord {
+export interface FleetStatMetric {
+  id: string;
+  label: string;
+  value: string;
+  subValue: string;
+  status: SemanticStatus;
+  href?: string;
+}
+
+export interface SiteServerHealthRow extends WsusServerRecord {
+  siteCode: string;
   totalClients: number;
   reportingClients: number;
+  reportingRate: number;
   notReportingClients: number;
   failedClients: number;
   rebootRequiredClients: number;
-  totalUpdates: number;
-  approvedUpdates: number;
-  installedCount: number;
+  compliantClients: number;
+  missingSecurityUpdates: number;
+  failedInstallations: number;
   pendingUpdates: number;
-  failedUpdates: number;
-  complianceRate: number;
+  installedCount: number;
+  clientComplianceRate: number;
+  patchDeploymentRate: number;
   complianceLevel: ComplianceLevel;
+  lastSyncError: string | null;
 }
 
 export interface ClientSummary extends ComputerRecord {
   serverName: string;
+  siteCode: string;
   groupName: string;
   installedUpdates: number;
   missingUpdates: number;
+  missingSecurityUpdates: number;
   pendingUpdates: number;
   failedUpdates: number;
   notApplicableUpdates: number;
@@ -276,22 +290,50 @@ export interface ClientDetailData {
   recentActivity: ActivityLogRecord[];
 }
 
-export interface UpdateSummary extends UpdateRecord {
+export interface PerServerUpdateRollout {
+  serverId: string;
   serverName: string;
-  classificationName: string;
-  classificationSlug: string;
+  siteCode: string;
+  updateId: string;
+  approvalStatus: ApprovalStatus;
   requiredCount: number;
   installedCount: number;
   neededCount: number;
   pendingCount: number;
   failedCount: number;
   notApplicableCount: number;
-  complianceRate: number;
-  overallInstallationStatus: "installed" | "needed" | "failed" | "pending" | "not_applicable";
+  deploymentRate: number;
+}
+
+export interface AggregatedUpdateSummary {
+  kbNumber: string;
+  title: string;
+  classificationName: string;
+  classificationSlug: string;
+  product: string;
+  architecture: string;
+  msrcSeverity: MsrcSeverity;
+  releaseDate: string;
+  isSuperseded: boolean;
+  description: string;
+  serversCount: number;
+  approvalConsensus: ApprovalConsensus;
+  requiredCount: number;
+  installedCount: number;
+  neededCount: number;
+  pendingCount: number;
+  failedCount: number;
+  notApplicableCount: number;
+  deploymentRate: number;
+  overallStatus: "installed" | "needed" | "failed" | "pending" | "not_applicable";
+  perServer: PerServerUpdateRollout[];
 }
 
 export interface UpdateTargetClient {
   statusId: string;
+  serverId: string;
+  serverName: string;
+  siteCode: string;
   computerId: string;
   computerName: string;
   ipAddress: string;
@@ -306,24 +348,21 @@ export interface UpdateTargetClient {
   errorMessage: string | null;
 }
 
-export interface UpdateDetailData {
-  update: UpdateSummary;
+export interface AggregatedUpdateDetailData {
+  update: AggregatedUpdateSummary;
   targets: UpdateTargetClient[];
 }
 
-export interface ServerDetailData {
-  server: ServerHealthSummary;
-  groups: Array<ComputerGroupRecord & { clientCount: number; complianceRate: number }>;
-  clients: ClientSummary[];
-  syncHistories: SynchronizationHistoryRecord[];
-  activityLogs: ActivityLogRecord[];
-}
-
-export interface DashboardChartsData {
+export interface CentralChartsData {
   clientReportingTrend: Array<{
     date: string;
     reporting: number;
     notReporting: number;
+  }>;
+  complianceTrend: Array<{
+    date: string;
+    complianceRate: number;
+    target: number;
   }>;
   updateInstallationStatus: Array<{
     status: string;
@@ -331,36 +370,19 @@ export interface DashboardChartsData {
     count: number;
     fill: string;
   }>;
-  complianceTrend: Array<{
-    date: string;
-    complianceRate: number;
-    target: number;
-  }>;
-  patchDeploymentProgress: Array<{
-    classification: string;
-    installed: number;
-    pending: number;
-    failed: number;
-    complianceRate: number;
-  }>;
   failedUpdatesTrend: Array<{
     date: string;
     failedUpdates: number;
     pendingUpdates: number;
   }>;
-  serverSyncHistory: Array<{
-    date: string;
-    succeeded: number;
-    warning: number;
-    failed: number;
-  }>;
 }
 
-export interface DashboardOverviewData {
-  kpis: KpiMetric[];
-  charts: DashboardChartsData;
-  serverHealth: ServerHealthSummary[];
-  recentLogs: Array<ActivityLogRecord & { serverName: string | null; computerName: string | null }>;
+export interface CentralOverviewData {
+  criticalIssues: CriticalIssueItem[];
+  stats: FleetStatMetric[];
+  charts: CentralChartsData;
+  siteHealth: SiteServerHealthRow[];
+  duplicateClientsDetected: number;
   generatedAt: string;
 }
 
@@ -379,12 +401,15 @@ export interface ComplianceBreakdownItem {
 
 export interface ComplianceOverviewData {
   summary: {
-    overallComplianceRate: number;
+    clientComplianceRate: number;
+    patchDeploymentRate: number;
     securityUpdateCompliance: number;
     criticalUpdateCompliance: number;
     missingSecurityUpdates: number;
     failedInstallations: number;
+    compliantClients: number;
     nonCompliantClients: number;
+    totalClients: number;
     rebootPendingClients: number;
   };
   byServer: ComplianceBreakdownItem[];
@@ -397,34 +422,34 @@ export interface ComplianceOverviewData {
     security: number;
     target: number;
   }>;
-  clients: ClientSummary[];
-}
-
-export interface SynchronizationOverviewData {
-  summary: {
-    totalSyncs: number;
-    succeededCount: number;
-    warningCount: number;
-    failedCount: number;
-    avgDurationSeconds: number;
-    totalNewUpdates: number;
-    lastSyncAt: string | null;
-    nextScheduledSyncAt: string | null;
-  };
-  servers: Array<
-    WsusServerRecord & {
-      lastDurationSeconds: number;
-      lastUpdatesReceived: number;
-      lastNewUpdates: number;
-      lastErrorMessage: string | null;
-    }
-  >;
-  histories: Array<SynchronizationHistoryRecord & { serverName: string }>;
+  topNonCompliant: ClientSummary[];
 }
 
 export interface ActivityLogView extends ActivityLogRecord {
   serverName: string | null;
   computerName: string | null;
+}
+
+export interface ActivitySyncOverviewData {
+  summary: {
+    totalServers: number;
+    connectedServers: number;
+    failedSyncs: number;
+    warningSyncs: number;
+    errorEvents: number;
+    avgSyncDurationSeconds: number;
+    lastSyncAt: string | null;
+  };
+  serverStatuses: Array<
+    SiteServerHealthRow & {
+      lastDurationSeconds: number;
+      lastUpdatesReceived: number;
+      lastNewUpdates: number;
+    }
+  >;
+  syncHistories: Array<SynchronizationHistoryRecord & { serverName: string; siteCode: string }>;
+  activityLogs: ActivityLogView[];
+  servers: Array<{ id: string; name: string; siteCode: string }>;
 }
 
 export interface NotificationItem {
@@ -447,11 +472,10 @@ export interface GlobalSearchResult {
     serverName: string;
   }>;
   updates: Array<{
-    id: string;
     kbNumber: string;
     title: string;
     classificationName: string;
-    serverName: string;
+    serversCount: number;
   }>;
 }
 

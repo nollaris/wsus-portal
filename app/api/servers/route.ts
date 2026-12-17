@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
-import { getWsusRepository } from "@/lib/repositories";
-import { getServersOverview } from "@/lib/services/wsus-service";
-import { wsusServerCreateSchema } from "@/lib/validation/schemas";
+import { getSettingsOverview } from "@/features/settings/services/settings-service";
+import { getWsusRepository } from "@/server/repositories";
+import { wsusServerCreateSchema } from "@/lib/validations/schemas";
 
 export async function GET() {
   await connection();
   try {
-    const servers = await getServersOverview();
+    const { servers } = await getSettingsOverview();
     return NextResponse.json({ servers });
   } catch (error) {
     return NextResponse.json(

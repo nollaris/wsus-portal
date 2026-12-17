@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/db/prisma";
-import { generateDemoDataset } from "@/lib/mock/dataset";
+import { prisma } from "@/server/db/prisma";
+import { generateDemoDataset } from "@/server/data-sources/mock/dataset";
 
 if (typeof process.loadEnvFile === "function") {
   try {

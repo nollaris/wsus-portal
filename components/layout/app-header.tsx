@@ -8,7 +8,6 @@ import {
   AlertTriangle,
   Bell,
   CheckCircle2,
-  Clock,
   Info,
   Laptop,
   Monitor,
@@ -17,9 +16,7 @@ import {
   RefreshCw,
   Search,
   Server,
-  Settings,
   Sun,
-  User,
 } from "lucide-react";
 import {
   Breadcrumb,
@@ -44,7 +41,6 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -52,31 +48,16 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { formatDateTime, formatRelativeTime } from "@/lib/format";
+import { ROUTE_LABELS } from "@/lib/constants";
+import { formatDateTime, formatRelativeTime } from "@/lib/formatters";
 import type { GlobalSearchResult, NotificationItem } from "@/types/wsus";
-import { ServerSelector, type NavServerItem } from "./server-selector";
-
-const ROUTE_LABELS: Record<string, string> = {
-  servers: "WSUS Servers",
-  clients: "Client Management",
-  updates: "Update Management",
-  compliance: "Compliance",
-  synchronization: "Synchronization",
-  reports: "Reports & Analytics",
-  "activity-logs": "Activity Logs",
-  settings: "Settings",
-};
 
 const emptySubscribe = () => () => {};
 
 export function AppHeader({
-  servers,
-  selectedServerId,
   notifications,
   refreshedAt,
 }: {
-  servers: NavServerItem[];
-  selectedServerId: string;
   notifications: NotificationItem[];
   refreshedAt: string;
 }) {
@@ -91,7 +72,6 @@ export function AppHeader({
   const [isRefreshing, startRefresh] = React.useTransition();
   const [readIds, setReadIds] = React.useState<Set<string>>(() => new Set());
 
-  // Global search state
   const [searchOpen, setSearchOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [searchLoading, setSearchLoading] = React.useState(false);
@@ -120,9 +100,7 @@ export function AppHeader({
     const handle = setTimeout(async () => {
       setSearchLoading(true);
       try {
-        const res = await fetch(
-          `/api/search?q=${encodeURIComponent(q)}&serverId=${encodeURIComponent(selectedServerId)}`
-        );
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
         if (res.ok) {
           const data = (await res.json()) as GlobalSearchResult;
           setSearchResults(data);
@@ -133,37 +111,33 @@ export function AppHeader({
     }, 180);
 
     return () => clearTimeout(handle);
-  }, [searchQuery, searchOpen, selectedServerId]);
+  }, [searchQuery, searchOpen]);
 
   const segments = pathname.split("/").filter(Boolean);
   const unreadCount = notifications.filter((n) => !readIds.has(n.id)).length;
 
   function resolveSegmentLabel(segment: string, idx: number): string {
     if (ROUTE_LABELS[segment]) return ROUTE_LABELS[segment];
-    if (idx === 1 && segments[0] === "servers") {
-      const srv = servers.find((s) => s.id === segment);
-      return srv ? srv.name : "Server Details";
-    }
     if (idx === 1 && segments[0] === "clients") return "Client Details";
-    if (idx === 1 && segments[0] === "updates") return "Update Details";
+    if (idx === 1 && segments[0] === "updates") return decodeURIComponent(segment);
     return segment;
   }
 
   return (
     <header
-      className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80"
+      className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-3 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80"
       data-print-hide="true"
     >
       <div className="flex items-center gap-2 min-w-0">
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-1 h-4" />
-        <Breadcrumb className="hidden sm:block">
+        <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
               {segments.length === 0 ? (
-                <BreadcrumbPage>Dashboard</BreadcrumbPage>
+                <BreadcrumbPage>Overview</BreadcrumbPage>
               ) : (
-                <BreadcrumbLink render={<Link href="/" />}>Dashboard</BreadcrumbLink>
+                <BreadcrumbLink render={<Link href="/" />}>Overview</BreadcrumbLink>
               )}
             </BreadcrumbItem>
             {segments.map((seg, idx) => {
@@ -187,12 +161,7 @@ export function AppHeader({
         </Breadcrumb>
       </div>
 
-      <div className="flex items-center gap-2">
-        {/* Global Server Selector */}
-        <div className="hidden lg:block">
-          <ServerSelector servers={servers} selectedServerId={selectedServerId} compact />
-        </div>
-
+      <div className="flex items-center gap-1.5">
         {/* Global Search Dialog */}
         <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
           <DialogTrigger
@@ -205,8 +174,8 @@ export function AppHeader({
             }
           >
             <Search className="size-3.5" />
-            <span className="hidden md:inline">Search servers, clients, KBs...</span>
-            <kbd className="hidden xl:inline-flex h-5 items-center rounded border bg-muted px-1.5 font-mono text-[10px] text-muted-foreground">
+            <span className="hidden md:inline">Search fleet...</span>
+            <kbd className="hidden lg:inline-flex h-5 items-center rounded border bg-muted px-1.5 font-mono text-[10px] text-muted-foreground">
               Ctrl K
             </kbd>
           </DialogTrigger>
@@ -214,7 +183,7 @@ export function AppHeader({
             <DialogHeader className="sr-only">
               <DialogTitle>Global WSUS Search</DialogTitle>
               <DialogDescription>
-                Search WSUS servers, managed clients, and KB updates.
+                Search across all WSUS servers, managed endpoints, and KB packages.
               </DialogDescription>
             </DialogHeader>
             <div className="flex items-center border-b px-3 py-2.5">
@@ -228,7 +197,7 @@ export function AppHeader({
                     setSearchResults({ servers: [], clients: [], updates: [] });
                   }
                 }}
-                placeholder="Type computer name, IP, KB number, or WSUS server..."
+                placeholder="Search computer name, IP, KB number, or WSUS server..."
                 className="border-0 shadow-none focus-visible:ring-0 px-0 h-8"
                 autoFocus
               />
@@ -236,7 +205,7 @@ export function AppHeader({
             <ScrollArea className="max-h-80 p-3">
               {!searchQuery.trim() ? (
                 <p className="py-6 text-center text-xs text-muted-foreground">
-                  Search across all WSUS servers, 160+ managed endpoints, and KB packages.
+                  Search across all WSUS sites, endpoints, and deduplicated KB updates.
                 </p>
               ) : searchLoading ? (
                 <p className="py-6 text-center text-xs text-muted-foreground">Searching...</p>
@@ -244,7 +213,7 @@ export function AppHeader({
                 searchResults.clients.length === 0 &&
                 searchResults.updates.length === 0 ? (
                 <p className="py-6 text-center text-xs text-muted-foreground">
-                  No results matched &ldquo;{searchQuery}&rdquo;.
+                  No matches found for &ldquo;{searchQuery}&rdquo;.
                 </p>
               ) : (
                 <div className="space-y-4">
@@ -256,7 +225,7 @@ export function AppHeader({
                       {searchResults.servers.map((srv) => (
                         <Link
                           key={srv.id}
-                          href={`/servers/${srv.id}`}
+                          href={`/events?tab=sync&server=${srv.id}`}
                           onClick={() => setSearchOpen(false)}
                           className="flex items-center justify-between rounded-md px-2 py-1.5 text-sm hover:bg-muted"
                         >
@@ -297,12 +266,12 @@ export function AppHeader({
                   {searchResults.updates.length > 0 && (
                     <div className="space-y-1">
                       <p className="px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                        Updates
+                        Updates (Fleet-wide KB)
                       </p>
                       {searchResults.updates.map((u) => (
                         <Link
-                          key={u.id}
-                          href={`/updates/${u.id}`}
+                          key={u.kbNumber}
+                          href={`/updates/${encodeURIComponent(u.kbNumber)}`}
                           onClick={() => setSearchOpen(false)}
                           className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
                         >
@@ -314,7 +283,7 @@ export function AppHeader({
                             <span className="truncate">{u.title}</span>
                           </span>
                           <span className="text-xs text-muted-foreground shrink-0">
-                            {u.serverName}
+                            {u.serversCount} servers
                           </span>
                         </Link>
                       ))}
@@ -326,24 +295,17 @@ export function AppHeader({
           </DialogContent>
         </Dialog>
 
-        {/* Last Data Refresh */}
-        <div
-          className="hidden xl:flex items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground"
-          title={`Last refreshed at ${formatDateTime(refreshedAt)}`}
-        >
-          <Clock className="size-3" />
-          <span>Updated {formatRelativeTime(refreshedAt)}</span>
-        </div>
-
+        {/* Single Unified Refresh + Timestamp */}
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="sm"
+          className="h-8 gap-1.5 px-2 text-xs text-muted-foreground"
           onClick={() => startRefresh(() => router.refresh())}
           disabled={isRefreshing}
-          aria-label="Refresh dashboard data"
-          title="Refresh data"
+          title={`Last refreshed at ${formatDateTime(refreshedAt)}`}
         >
-          <RefreshCw className={isRefreshing ? "size-4 animate-spin" : "size-4"} />
+          <RefreshCw className={isRefreshing ? "size-3.5 animate-spin" : "size-3.5"} />
+          <span className="hidden md:inline">{formatRelativeTime(refreshedAt)}</span>
         </Button>
 
         {/* Notification Center */}
@@ -354,7 +316,7 @@ export function AppHeader({
                 variant="ghost"
                 size="icon-sm"
                 className="relative"
-                aria-label="Notification Center"
+                aria-label="Monitoring Alerts"
               />
             }
           >
@@ -368,9 +330,9 @@ export function AppHeader({
           <PopoverContent align="end" className="w-80 p-0">
             <div className="flex items-center justify-between border-b px-3 py-2.5">
               <div>
-                <p className="text-sm font-semibold">Notifications</p>
+                <p className="text-sm font-semibold">Active Alerts</p>
                 <p className="text-xs text-muted-foreground">
-                  {unreadCount} active alert{unreadCount === 1 ? "" : "s"}
+                  {unreadCount} unread alert{unreadCount === 1 ? "" : "s"}
                 </p>
               </div>
               {unreadCount > 0 && (
@@ -397,9 +359,7 @@ export function AppHeader({
                       <Link
                         key={item.id}
                         href={item.href}
-                        onClick={() =>
-                          setReadIds((prev) => new Set([...prev, item.id]))
-                        }
+                        onClick={() => setReadIds((prev) => new Set([...prev, item.id]))}
                         className="flex items-start gap-2.5 px-3 py-2.5 text-xs hover:bg-muted/50 transition-colors"
                       >
                         {item.severity === "error" ? (
@@ -411,10 +371,16 @@ export function AppHeader({
                         )}
                         <div className="space-y-0.5 min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <p className={isRead ? "font-normal text-muted-foreground" : "font-medium"}>
+                            <p
+                              className={
+                                isRead ? "font-normal text-muted-foreground" : "font-medium"
+                              }
+                            >
                               {item.title}
                             </p>
-                            {!isRead && <span className="size-1.5 rounded-full bg-sky-500 shrink-0" />}
+                            {!isRead && (
+                              <span className="size-1.5 rounded-full bg-sky-500 shrink-0" />
+                            )}
                           </div>
                           <p className="text-muted-foreground line-clamp-2">{item.description}</p>
                         </div>
@@ -430,9 +396,7 @@ export function AppHeader({
         {/* Theme Toggle */}
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={
-              <Button variant="ghost" size="icon-sm" aria-label="Toggle theme" />
-            }
+            render={<Button variant="ghost" size="icon-sm" aria-label="Toggle theme" />}
           >
             {mounted ? (
               theme === "dark" ? (
@@ -460,45 +424,6 @@ export function AppHeader({
               <DropdownMenuItem onClick={() => setTheme("system")}>
                 <Laptop className="size-4" />
                 <span>System</span>
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {/* User Profile Menu */}
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button variant="outline" size="sm" className="h-8 gap-2 px-2">
-                <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <User className="size-3.5" />
-                </span>
-                <span className="hidden md:inline text-xs font-medium">SecOps Admin</span>
-              </Button>
-            }
-          />
-          <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>
-                <div className="flex flex-col">
-                  <span className="font-medium text-foreground">Enterprise Patch Admin</span>
-                  <span className="text-[11px] font-normal text-muted-foreground">
-                    secops@corp.local
-                  </span>
-                </div>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => router.push("/servers")}>
-                <Server className="size-4" />
-                <span>Manage WSUS Servers</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push("/activity-logs")}>
-                <Clock className="size-4" />
-                <span>Audit & Activity Logs</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push("/settings")}>
-                <Settings className="size-4" />
-                <span>Monitoring Settings</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>

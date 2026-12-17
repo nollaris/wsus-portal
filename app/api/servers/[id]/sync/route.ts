@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getWsusRepository } from "@/lib/repositories";
+import { getWsusRepository } from "@/server/repositories";
 
 export async function POST(
   _request: NextRequest,

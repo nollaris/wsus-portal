@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import type { SemanticTone } from "@/lib/format";
+import type { SemanticTone } from "@/lib/formatters";
 
 const TONE_CLASSES: Record<SemanticTone, string> = {
   success:
