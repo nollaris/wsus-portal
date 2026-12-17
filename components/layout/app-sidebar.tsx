@@ -22,8 +22,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail,
-  SidebarSeparator,
 } from "@/components/ui/sidebar";
 import { Badge } from "@/components/ui/badge";
 import { MONITORING_ROUTES, SYSTEM_ROUTES } from "@/lib/constants";
@@ -48,21 +46,25 @@ export function AppSidebar({ dataSource }: { dataSource: DataSourceInfo }) {
 
   return (
     <Sidebar collapsible="icon" data-print-hide="true">
-      <SidebarHeader className="border-b border-sidebar-border px-3 py-3">
-        <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
+      <SidebarHeader className="px-3 py-3 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:py-3">
+        <Link
+          href="/"
+          aria-label="WSUS Central Home"
+          className="flex items-center gap-2.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0"
+        >
           <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <ShieldCheck className="size-4" />
           </div>
-          <div className="flex flex-col leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="text-sm font-semibold tracking-tight text-sidebar-foreground">
+          <div className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
+            <span className="truncate text-sm font-semibold tracking-tight text-sidebar-foreground">
               WSUS Central
             </span>
-            <span className="text-[11px] text-muted-foreground">Fleet Monitoring</span>
+            <span className="truncate text-[11px] text-muted-foreground">Fleet Monitoring</span>
           </div>
         </Link>
       </SidebarHeader>
 
-      <SidebarContent className="pt-2">
+      <SidebarContent className="pt-1">
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
@@ -85,9 +87,7 @@ export function AppSidebar({ dataSource }: { dataSource: DataSourceInfo }) {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <SidebarSeparator />
-
-        <SidebarGroup>
+        <SidebarGroup className="pt-1">
           <SidebarGroupContent>
             <SidebarMenu>
               {SYSTEM_ROUTES.map((item) => {
@@ -110,11 +110,14 @@ export function AppSidebar({ dataSource }: { dataSource: DataSourceInfo }) {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:p-2">
-        <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:justify-center">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+      <SidebarFooter className="p-3 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:py-3">
+        <div
+          className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:justify-center"
+          title={dataSource.active === "prisma" ? "PostgreSQL (LIVE DB)" : "Demo Mock (DEMO)"}
+        >
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Database className="size-3.5 shrink-0" />
-            <span className="truncate">
+            <span className="truncate group-data-[collapsible=icon]:hidden">
               {dataSource.active === "prisma" ? "PostgreSQL" : "Demo Mock"}
             </span>
           </div>
@@ -126,8 +129,6 @@ export function AppSidebar({ dataSource }: { dataSource: DataSourceInfo }) {
           </Badge>
         </div>
       </SidebarFooter>
-
-      <SidebarRail />
     </Sidebar>
   );
 }
