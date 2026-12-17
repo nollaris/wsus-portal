@@ -130,7 +130,7 @@ export function AppHeader({
     >
       <div className="flex items-center gap-2 min-w-0">
         <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="mr-1 h-4" />
+        <Separator orientation="vertical" className="h-4" />
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
