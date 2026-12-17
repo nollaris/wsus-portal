@@ -1,0 +1,43 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connection } from "next/server";
+import { getWsusRepository } from "@/lib/repositories";
+import { getServersOverview } from "@/lib/services/wsus-service";
+import { wsusServerCreateSchema } from "@/lib/validation/schemas";
+
+export async function GET() {
+  await connection();
+  try {
+    const servers = await getServersOverview();
+    return NextResponse.json({ servers });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to load WSUS servers" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body: unknown = await request.json();
+    const parsed = wsusServerCreateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: "Validation failed",
+          details: parsed.error.flatten().fieldErrors,
+        },
+        { status: 400 }
+      );
+    }
+
+    const repo = await getWsusRepository();
+    const server = await repo.createServer(parsed.data);
+    return NextResponse.json({ server }, { status: 201 });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to create WSUS server" },
+      { status: 400 }
+    );
+  }
+}

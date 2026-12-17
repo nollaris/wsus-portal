@@ -1,79 +1,127 @@
-# WSUS Portal (`wsus-app`)
+# WSUS Monitoring Dashboard
 
-A Next.js + Prisma + PostgreSQL dashboard for browsing WSUS patch inventory, client compliance status, synchronization history, and controlling selected WSUS operations.
+Enterprise Multi-Server Windows Server Update Services (WSUS) monitoring, patch compliance, synchronization tracking, and reporting portal built with **Next.js 16**, **shadcn/ui (Base UI)**, **Tailwind CSS**, and **Prisma ORM with PostgreSQL Adapter (`@prisma/adapter-pg`)**.
 
-Administrators can create computer groups, add computers to groups, start upstream synchronization, and approve patches immediately or at a scheduled time from **WSUS Control**. The WSUS REST API keeps write operations disabled at install time unless `--enable-write-operations` is specified; future approvals require the portal's persistent Node.js scheduler and the `WsusApprovalSchedule` database migration.
+## Key Features
 
-Before using scheduled approvals or the user-action Logs page on an existing installation, apply pending additive migrations with:
+- **Multi-Server Monitoring**: Scope all dashboards, clients, updates, compliance metrics, and reports across **All WSUS Servers** or any individual WSUS server (`PT1-WSUS01`, `PT2-WSUS01`, `PT3-WSUS01`, `PTS-WSUS01`, `PTW-WSUS01`).
+- **Executive Overview (`/`)**: 8 dynamically calculated KPI cards with period deltas and sparklines, 6 Recharts visualizations (Client Reporting Trend, Update Installation Status, Overall Compliance Trend, Patch Deployment Progress, Failed Updates Trend, Server Synchronization History), and a Server Health Overview table.
+- **WSUS Server Management (`/servers`, `/servers/[id]`)**: Register, edit, delete, test connectivity, toggle monitoring, trigger manual catalog synchronization, and inspect server details.
+- **Client Management (`/clients`, `/clients/[id]`)**: Search and filter 160+ managed Windows clients by server, OS, computer group, reporting status (`Reporting`, `Not Reporting`, `Never Reported`, `Stale`, `Error`), compliance level, and reboot status; inspect installed, missing, failed, and historical updates per host.
+- **Update Management (`/updates`, `/updates/[id]`)**: Search updates by KB number or title, filter across all 9 WSUS classifications, approval status, deployment status, and release window; approve/decline updates and inspect targeted endpoints.
+- **Compliance Monitoring (`/compliance`)**: Overall, Security Update, and Critical Update compliance KPIs, trend lines, breakdowns by Server, Computer Group, OS, and Update Classification, and a full endpoint compliance table.
+- **Synchronization Monitoring (`/synchronization`)**: Per-server sync cards, manual sync trigger, chronological timeline, and diagnostic error modal.
+- **Reports & Analytics (`/reports`)**: 7 audit-ready reports (Client Status, Update Compliance, Missing Security Updates, Failed Updates, Non-Reporting Clients, WSUS Server Health, Patch Deployment) with Date Range, Server, and Group filters, **CSV export**, **Excel (`.xlsx`) export**, and **Print Report** layout.
+- **Activity Logs (`/activity-logs`)**: Filterable audit trail covering all 8 WSUS/system event types with technical detail inspection.
+- **Settings (`/settings`)**: SLA thresholds, endpoint timeout rules, notifications, future WSUS integration configuration, and one-click Demo Dataset reset.
+- **Light / Dark / System Theme**: Managed cleanly via `next-themes` without hydration flicker.
 
-```bash
-pnpm prisma migrate deploy
+## Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 16.4 (`App Router`, `cacheComponents`) |
+| Language | TypeScript (strict) |
+| UI Primitives | shadcn/ui on `@base-ui/react` (`base-nova`, zero Radix UI) |
+| Styling | Tailwind CSS v4 |
+| Icons | Lucide React |
+| Database | PostgreSQL + Prisma 7 (`@prisma/adapter-pg` + `pg`) |
+| Charts | Recharts via shadcn/ui `ChartContainer` |
+| Forms & Validation | React Hook Form + Zod |
+| Tables | TanStack Table (`@tanstack/react-table`) |
+| Exports | ExcelJS (`.xlsx`) + UTF-8 CSV |
+| Dates | `date-fns` |
+
+## Project Structure
+
+```text
+app/
+  (dashboard)/          # App shell + all 9 monitoring modules & detail routes
+  api/                  # REST Route Handlers (servers, updates, reports, search, settings, context)
+components/
+  ui/                   # shadcn/ui Base UI components (@base-ui/react)
+  layout/               # AppSidebar, AppHeader, ServerSelector, DashboardShell
+  shared/               # DataTable, KpiCard, StatusBadge, PageHeader, Skeletons
+  dashboard|servers|clients|updates|compliance|synchronization|reports|activity-logs|settings/
+lib/
+  db/prisma.ts          # PrismaClient instantiated with @prisma/adapter-pg
+  mock/dataset.ts       # Deterministic multi-server WSUS demo dataset generator
+  repositories/         # WsusRepository interface, PrismaWsusRepository, MockWsusRepository, wsus-integration.ts
+  services/             # wsus-service.ts (all KPI, chart, compliance & report logic)
+  validation/           # Zod schemas
+  server/               # Selected server cookie resolution
+prisma/
+  schema.prisma         # PostgreSQL UUID schema (10 models)
+  migrations/           # SQL migrations
+  seed.ts               # Seeds PostgreSQL with deterministic demo dataset
+types/
+  wsus.ts               # Domain & DTO TypeScript definitions
 ```
 
-The Logs page records user-initiated portal operations, including sync requests, approvals, and configuration changes. Background WSUS status updates are not treated as user actions.
+## Getting Started
 
-Run the portal as a persistent Node.js server so the in-process scheduler can execute due approvals.
+### 1. Prerequisites
 
-## Prerequisites
+- **Node.js** 20+
+- **pnpm** 10+
+- **PostgreSQL** 15+ (optional — if PostgreSQL is unreachable, the app automatically falls back to the in-memory Demo Mock Repository)
 
-- **Node.js** `20.19+`, `22.12+`, or `24.0+` (required by Prisma 7)
-- **pnpm**
-- **PostgreSQL** (e.g. running on `localhost:5432`)
-
-## Project Setup
-
-### 1. Install dependencies
+### 2. Install Dependencies
 
 ```bash
 pnpm install
 ```
 
-### 2. Configure environment variables
+### 3. Configure Environment Variables
 
-Create a `.env` file in the project root:
+Copy `.env.example` to `.env` and update `DATABASE_URL` if needed:
+
+```bash
+cp .env.example .env
+```
+
+`.env.example`:
 
 ```env
-DATABASE_URL="postgresql://wsus_user:wsus_pass_2026@localhost:5432/wsus_db?schema=public"
-AUTH_SECRET="replace-with-a-strong-random-secret"
+DATABASE_URL="postgresql://wsus_user:P%40ssw0rd@localhost:5432/wsus_db"
+WSUS_DATA_SOURCE="auto" # "auto" | "prisma" | "mock"
 ```
 
-Make sure the PostgreSQL role and database exist (for example, using `psql` as a superuser):
+- `auto` *(recommended)*: Uses PostgreSQL via `@prisma/adapter-pg` when reachable and seeded; otherwise runs seamlessly on the Demo Mock Repository.
+- `prisma`: Targets PostgreSQL via `@prisma/adapter-pg` (falls back safely if the database goes offline).
+- `mock`: Runs purely in-memory on Demo Mock Data without touching PostgreSQL.
 
-```sql
-CREATE USER wsus_user WITH PASSWORD 'wsus_pass_2026' CREATEDB;
-CREATE DATABASE wsus_db OWNER wsus_user;
-```
+### 4. Database Migration & Seed (PostgreSQL)
 
-### 3. Generate Prisma client & push schema
+Ensure your PostgreSQL database exists, then apply migrations, generate the Prisma client, and seed the demo dataset:
 
 ```bash
-pnpm prisma generate
-pnpm prisma db push
+pnpm prisma migrate deploy
+pnpm db:generate
+pnpm db:seed
 ```
 
-### 4. Seed the database
-
-Run the seed script to create the default administrator account (`admin` / `P@ssw0rd`):
-
-```bash
-pnpm prisma db seed
-```
-
-> **Note:** After signing in, upload your WSUS CSV/ZIP exports from the `/import` page in the web UI.
-
-### 5. Run the development server
+### 5. Run Development Server
 
 ```bash
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser and sign in at `/login`.
+Open `http://localhost:3000`.
 
-## Available Scripts
+### 6. Build & Run Production
 
-| Command      | Description                          |
-| ------------ | ------------------------------------ |
-| `pnpm dev`   | Start the Next.js development server |
-| `pnpm build` | Build the application for production |
-| `pnpm start` | Start the production server          |
-| `pnpm lint`  | Run ESLint                           |
+```bash
+pnpm typecheck
+pnpm lint
+pnpm build
+pnpm start
+```
+
+## Future WSUS Integration
+
+UI components and business logic (`lib/services/wsus-service.ts`) depend exclusively on the `WsusRepository` interface (`lib/repositories/wsus-repository.ts`). To integrate live WSUS servers in production:
+
+1. Deploy a Windows collector service using `Microsoft.UpdateServices.Administration` (.NET) or the PowerShell `UpdateServices` module.
+2. Implement `WsusExternalProvider` in `lib/repositories/wsus-integration.ts` to pull `WsusSyncPayload` from each WSUS server over WinRM / HTTPS.
+3. Persist collected snapshots into PostgreSQL so all dashboard KPIs, charts, compliance tables, and exports work with zero UI changes.

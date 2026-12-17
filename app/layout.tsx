@@ -1,9 +1,8 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ThemeProvider } from "./_components/theme-provider";
-import { NavigationProgress } from "./_components/navigation-progress";
+import { Toaster } from "@/components/ui/sonner";
+import { ThemeProvider } from "@/components/providers/theme-provider";
 import "./globals.css";
 
 const inter = Inter({
@@ -13,10 +12,11 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "WSUS Patch Management Portal",
-    template: "%s | WSUS Portal",
+    default: "WSUS Monitoring Dashboard",
+    template: "%s | WSUS Monitor",
   },
-  description: "Windows Server Update Services dashboard backed by PostgreSQL",
+  description:
+    "Enterprise Multi-Server Windows Server Update Services (WSUS) Monitoring and Compliance Dashboard",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -29,10 +29,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           enableSystem
           disableTransitionOnChange
         >
-          <Suspense fallback={null}>
-            <NavigationProgress />
-          </Suspense>
-          <TooltipProvider>{children}</TooltipProvider>
+          <TooltipProvider>
+            {children}
+            <Toaster position="bottom-right" richColors closeButton />
+          </TooltipProvider>
         </ThemeProvider>
       </body>
     </html>

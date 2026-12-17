@@ -1,40 +1,200 @@
-/**
- * Formats a WSUS KB article identifier with a single `KB` prefix.
- * Returns `"-"` when the value is null, undefined, or blank.
- */
-export function formatKbArticle(kbArticle: string | null | undefined): string {
-  const trimmed = kbArticle?.trim();
-  if (!trimmed) return "-";
-  return /^kb/i.test(trimmed) ? trimmed.toUpperCase() : `KB${trimmed}`;
+import { format, formatDistanceToNow, parseISO, isValid } from "date-fns";
+import type {
+  ActivityEventType,
+  ActivityStatus,
+  ApprovalStatus,
+  ClientStatus,
+  ComplianceLevel,
+  ConnectionStatus,
+  InstallationStatus,
+  ServerSyncState,
+} from "@/types/wsus";
+
+export function formatDateTime(value: string | Date | null | undefined): string {
+  if (!value) return "Never";
+  const date = typeof value === "string" ? parseISO(value) : value;
+  if (!isValid(date)) return "Invalid date";
+  return format(date, "MMM d, yyyy HH:mm");
 }
 
-const BANGKOK_FORMATTER = new Intl.DateTimeFormat("en-GB", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hour12: false,
-  timeZone: "Asia/Bangkok",
-});
+export function formatShortDate(value: string | Date | null | undefined): string {
+  if (!value) return "—";
+  const date = typeof value === "string" ? parseISO(value) : value;
+  if (!isValid(date)) return "—";
+  return format(date, "MMM d");
+}
 
-/**
- * Formats a Date or ISO timestamp in Asia/Bangkok (UTC+7) as `YYYY-MM-DD HH:mm:ss`.
- */
-export function formatBangkokTimestamp(
-  value: Date | string | null | undefined,
-  fallback = "-"
-): string {
-  if (!value) return fallback;
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return fallback;
+export function formatRelativeTime(value: string | Date | null | undefined): string {
+  if (!value) return "Never";
+  const date = typeof value === "string" ? parseISO(value) : value;
+  if (!isValid(date)) return "Unknown";
+  return formatDistanceToNow(date, { addSuffix: true });
+}
 
-  const parts = BANGKOK_FORMATTER.formatToParts(date);
-  const map: Record<string, string> = {};
-  for (const part of parts) {
-    if (part.type !== "literal") map[part.type] = part.value;
+export function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "0s";
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.round(seconds % 60);
+  if (mins === 0) return `${secs}s`;
+  const hrs = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  if (hrs === 0) return `${mins}m ${secs}s`;
+  return `${hrs}h ${remMins}m`;
+}
+
+export function formatPercent(value: number, decimals = 1): string {
+  if (!Number.isFinite(value)) return "0.0%";
+  return `${value.toFixed(decimals)}%`;
+}
+
+export function formatNumber(value: number): string {
+  return new Intl.NumberFormat("en-US").format(value);
+}
+
+export type SemanticTone = "success" | "warning" | "danger" | "info" | "neutral";
+
+export function getConnectionStatusMeta(status: ConnectionStatus): {
+  label: string;
+  tone: SemanticTone;
+} {
+  switch (status) {
+    case "connected":
+      return { label: "Connected", tone: "success" };
+    case "degraded":
+      return { label: "Degraded", tone: "warning" };
+    case "disconnected":
+      return { label: "Disconnected", tone: "danger" };
+    case "unknown":
+    default:
+      return { label: "Unknown", tone: "neutral" };
   }
-  const hour = map.hour === "24" ? "00" : map.hour;
-  return `${map.year}-${map.month}-${map.day} ${hour}:${map.minute}:${map.second}`;
+}
+
+export function getClientStatusMeta(status: ClientStatus): {
+  label: string;
+  tone: SemanticTone;
+} {
+  switch (status) {
+    case "reporting":
+      return { label: "Reporting", tone: "success" };
+    case "stale":
+      return { label: "Stale", tone: "warning" };
+    case "not_reporting":
+      return { label: "Not Reporting", tone: "danger" };
+    case "error":
+      return { label: "Error", tone: "danger" };
+    case "never_reported":
+    default:
+      return { label: "Never Reported", tone: "neutral" };
+  }
+}
+
+export function getComplianceLevelMeta(level: ComplianceLevel): {
+  label: string;
+  tone: SemanticTone;
+} {
+  switch (level) {
+    case "compliant":
+      return { label: "Compliant", tone: "success" };
+    case "warning":
+      return { label: "Warning", tone: "warning" };
+    case "non_compliant":
+      return { label: "Non-Compliant", tone: "danger" };
+    case "critical":
+    default:
+      return { label: "Critical", tone: "danger" };
+  }
+}
+
+export function getApprovalStatusMeta(status: ApprovalStatus): {
+  label: string;
+  tone: SemanticTone;
+} {
+  switch (status) {
+    case "approved":
+      return { label: "Approved", tone: "success" };
+    case "not_approved":
+      return { label: "Not Approved", tone: "warning" };
+    case "declined":
+    default:
+      return { label: "Declined", tone: "neutral" };
+  }
+}
+
+export function getInstallationStatusMeta(status: InstallationStatus): {
+  label: string;
+  tone: SemanticTone;
+} {
+  switch (status) {
+    case "installed":
+      return { label: "Installed", tone: "success" };
+    case "installed_pending_reboot":
+      return { label: "Pending Reboot", tone: "info" };
+    case "pending":
+      return { label: "Pending", tone: "warning" };
+    case "needed":
+      return { label: "Needed", tone: "warning" };
+    case "failed":
+      return { label: "Failed", tone: "danger" };
+    case "not_applicable":
+    default:
+      return { label: "Not Applicable", tone: "neutral" };
+  }
+}
+
+export function getSyncStatusMeta(status: ServerSyncState): {
+  label: string;
+  tone: SemanticTone;
+} {
+  switch (status) {
+    case "succeeded":
+      return { label: "Succeeded", tone: "success" };
+    case "running":
+      return { label: "Synchronizing", tone: "info" };
+    case "warning":
+      return { label: "Warning", tone: "warning" };
+    case "failed":
+      return { label: "Failed", tone: "danger" };
+    case "never":
+    default:
+      return { label: "Never Synced", tone: "neutral" };
+  }
+}
+
+export function getActivityStatusMeta(status: ActivityStatus): {
+  label: string;
+  tone: SemanticTone;
+} {
+  switch (status) {
+    case "success":
+      return { label: "Success", tone: "success" };
+    case "info":
+      return { label: "Info", tone: "info" };
+    case "warning":
+      return { label: "Warning", tone: "warning" };
+    case "error":
+    default:
+      return { label: "Error", tone: "danger" };
+  }
+}
+
+export function getActivityEventLabel(eventType: ActivityEventType): string {
+  switch (eventType) {
+    case "server_connected":
+      return "Server Connected";
+    case "server_disconnected":
+      return "Server Disconnected";
+    case "sync_started":
+      return "Synchronization Started";
+    case "sync_completed":
+      return "Synchronization Completed";
+    case "sync_failed":
+      return "Synchronization Failed";
+    case "client_status_changed":
+      return "Client Status Changed";
+    case "update_installation_failed":
+      return "Update Installation Failed";
+    case "configuration_changed":
+      return "Configuration Changed";
+  }
 }
