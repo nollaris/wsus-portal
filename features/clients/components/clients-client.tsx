@@ -278,6 +278,7 @@ export function ClientsClient({
       <DataTable
         columns={columns}
         data={filtered}
+        getRowId={(row) => `${row.serverId}:${row.id}`}
         initialPageSize={20}
         searchPlaceholder="Search computer name, IP, or OS..."
         onRowClick={(row) => router.push(`/clients/${row.id}`)}

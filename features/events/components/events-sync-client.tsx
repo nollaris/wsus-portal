@@ -398,6 +398,7 @@ export function EventsSyncClient({
           <DataTable
             columns={syncColumns}
             data={filteredSyncs}
+            getRowId={(row) => row.id}
             initialPageSize={20}
             searchPlaceholder="Search sync history or error message..."
             onRowClick={(row) => {
@@ -430,6 +431,7 @@ export function EventsSyncClient({
           <DataTable
             columns={logColumns}
             data={filteredLogs}
+            getRowId={(row) => row.id}
             initialPageSize={20}
             searchPlaceholder="Search event description, host, or server..."
             onRowClick={(row) => setInspectLog(row)}

@@ -234,6 +234,7 @@ export function ClientDetailClient({ data }: { data: ClientDetailData }) {
           <DataTable
             columns={updateColumns}
             data={missingUpdates}
+            getRowId={(row) => row.statusId}
             searchPlaceholder="Search missing KBs..."
             emptyTitle="No missing updates"
             emptyDescription="This endpoint has no pending or needed patches."
@@ -244,6 +245,7 @@ export function ClientDetailClient({ data }: { data: ClientDetailData }) {
           <DataTable
             columns={updateColumns}
             data={failedUpdates}
+            getRowId={(row) => row.statusId}
             searchPlaceholder="Search failed KBs or error codes..."
             emptyTitle="No failed updates"
             emptyDescription="Zero failed patch installations recorded for this endpoint."
@@ -254,6 +256,7 @@ export function ClientDetailClient({ data }: { data: ClientDetailData }) {
           <DataTable
             columns={updateColumns}
             data={installedUpdates}
+            getRowId={(row) => row.statusId}
             searchPlaceholder="Search installed KBs..."
           />
         </TabsContent>
@@ -262,6 +265,7 @@ export function ClientDetailClient({ data }: { data: ClientDetailData }) {
           <DataTable
             columns={updateColumns}
             data={updates}
+            getRowId={(row) => row.statusId}
             searchPlaceholder="Search update history..."
           />
         </TabsContent>

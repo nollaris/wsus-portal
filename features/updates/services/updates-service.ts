@@ -39,7 +39,9 @@ export async function getAggregatedUpdateDetail(
   );
   if (!summary) return null;
 
-  const updateIds = new Set(summary.perServer.map((p) => p.updateId));
+  const updateIds = new Set(
+    summary.perServer.flatMap((p) => p.updateIds ?? [p.updateId])
+  );
   const compMap = new Map(dataset.computers.map((c) => [c.id, c]));
   const serverMap = new Map(dataset.servers.map((s) => [s.id, s.name]));
   const groupMap = new Map(dataset.computerGroups.map((g) => [g.id, g.name]));

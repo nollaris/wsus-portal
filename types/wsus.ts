@@ -300,6 +300,7 @@ export interface PerServerUpdateRollout {
   serverName: string;
   siteCode: string;
   updateId: string;
+  updateIds?: string[];
   approvalStatus: ApprovalStatus;
   requiredCount: number;
   installedCount: number;

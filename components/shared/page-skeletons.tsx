@@ -1,6 +1,32 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
+const NAV_SKELETON_SLOTS = [
+  "nav-1",
+  "nav-2",
+  "nav-3",
+  "nav-4",
+  "nav-5",
+  "nav-6",
+  "nav-7",
+  "nav-8",
+  "nav-9",
+] as const;
+
+const KPI_SKELETON_SLOTS = [
+  "kpi-1",
+  "kpi-2",
+  "kpi-3",
+  "kpi-4",
+  "kpi-5",
+  "kpi-6",
+  "kpi-7",
+  "kpi-8",
+] as const;
+
+const CHART_SKELETON_SLOTS = ["chart-1", "chart-2", "chart-3", "chart-4"] as const;
+const TABLE_KPI_SLOTS = ["tkpi-1", "tkpi-2", "tkpi-3", "tkpi-4"] as const;
+
 export function ShellSkeleton() {
   return (
     <div className="flex min-h-svh w-full bg-background">
@@ -8,8 +34,8 @@ export function ShellSkeleton() {
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-9 w-full" />
         <div className="space-y-2 pt-2">
-          {Array.from({ length: 9 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-8 w-full" />
+          {NAV_SKELETON_SLOTS.map((slot) => (
+            <Skeleton key={slot} className="h-8 w-full" />
           ))}
         </div>
       </div>
@@ -38,8 +64,8 @@ export function DashboardSkeleton() {
         <Skeleton className="h-4 w-96" />
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 8 }).map((_, idx) => (
-          <Card key={idx} className="shadow-none">
+        {KPI_SKELETON_SLOTS.map((slot) => (
+          <Card key={slot} className="shadow-none">
             <CardContent className="p-4 space-y-3">
               <Skeleton className="h-3.5 w-28" />
               <Skeleton className="h-8 w-20" />
@@ -49,8 +75,8 @@ export function DashboardSkeleton() {
         ))}
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        {Array.from({ length: 4 }).map((_, idx) => (
-          <Card key={idx} className="shadow-none">
+        {CHART_SKELETON_SLOTS.map((slot) => (
+          <Card key={slot} className="shadow-none">
             <CardHeader>
               <Skeleton className="h-5 w-44" />
             </CardHeader>
@@ -72,8 +98,8 @@ export function TablePageSkeleton() {
         <Skeleton className="h-4 w-80" />
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, idx) => (
-          <Skeleton key={idx} className="h-24 w-full rounded-lg" />
+        {TABLE_KPI_SLOTS.map((slot) => (
+          <Skeleton key={slot} className="h-24 w-full rounded-lg" />
         ))}
       </div>
       <div className="space-y-3">

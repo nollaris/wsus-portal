@@ -72,7 +72,7 @@ function BreakdownBarChart({ items }: { items: ComplianceBreakdownItem[] }) {
         {items.map((item) => {
           const meta = getComplianceLevelMeta(item.level);
           return (
-            <div key={item.name} className="rounded-md border p-2.5 space-y-1.5">
+            <div key={`${item.name}:${item.subLabel ?? ""}`} className="rounded-md border p-2.5 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold truncate">{item.name}</p>
@@ -310,6 +310,7 @@ export function ComplianceClient({ data }: { data: ComplianceOverviewData }) {
           <DataTable
             columns={columns}
             data={data.topNonCompliant}
+            getRowId={(row) => `${row.serverId}:${row.id}`}
             hideSearch
             hidePagination
             onRowClick={(row) => router.push(`/clients/${row.id}`)}

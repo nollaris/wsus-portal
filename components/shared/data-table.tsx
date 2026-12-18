@@ -77,6 +77,7 @@ interface DataTableProps<TData, TValue> {
   onRowClick?: (row: TData) => void;
   hideSearch?: boolean;
   hidePagination?: boolean;
+  getRowId?: (originalRow: TData, index: number) => string;
 }
 
 const PAGE_SIZE_OPTIONS = ["10", "20", "50", "100"];
@@ -93,6 +94,7 @@ export function DataTable<TData, TValue>({
   onRowClick,
   hideSearch = false,
   hidePagination = false,
+  getRowId,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>(initialSorting);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
@@ -111,6 +113,7 @@ export function DataTable<TData, TValue>({
   const table = useReactTable({
     data,
     columns,
+    getRowId,
     state: {
       sorting,
       columnFilters,

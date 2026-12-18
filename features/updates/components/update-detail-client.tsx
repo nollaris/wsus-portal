@@ -143,10 +143,24 @@ export function UpdateDetailClient({ data }: { data: AggregatedUpdateDetailData 
     },
   ];
 
+  const serverOptions = React.useMemo(() => {
+    const unique = new Map<string, { serverId: string; serverName: string; siteCode: string }>();
+    for (const ps of update.perServer) {
+      if (!unique.has(ps.serverId)) {
+        unique.set(ps.serverId, {
+          serverId: ps.serverId,
+          serverName: ps.serverName,
+          siteCode: ps.siteCode,
+        });
+      }
+    }
+    return [...unique.values()];
+  }, [update.perServer]);
+
   const selectedServerName =
     serverFilter === "all"
       ? "All Sites / Servers"
-      : update.perServer.find((s) => s.serverId === serverFilter)?.serverName ??
+      : serverOptions.find((s) => s.serverId === serverFilter)?.serverName ??
         "All Sites / Servers";
 
   return (
@@ -260,7 +274,7 @@ export function UpdateDetailClient({ data }: { data: AggregatedUpdateDetailData 
                 {update.perServer.map((ps) => {
                   const srvApproval = getApprovalStatusMeta(ps.approvalStatus);
                   return (
-                    <TableRow key={ps.serverId}>
+                    <TableRow key={`${ps.serverId}:${ps.updateId}`}>
                       <TableCell className="px-3 py-2">
                         <Badge variant="outline" className="font-mono text-[10px]">
                           {ps.siteCode}
@@ -308,6 +322,7 @@ export function UpdateDetailClient({ data }: { data: AggregatedUpdateDetailData 
       <DataTable
         columns={columns}
         data={filteredTargets}
+        getRowId={(row) => row.statusId}
         searchPlaceholder="Search affected endpoint name, IP, or OS..."
         onRowClick={(row) => router.push(`/clients/${row.computerId}`)}
         toolbar={
@@ -321,7 +336,7 @@ export function UpdateDetailClient({ data }: { data: AggregatedUpdateDetailData 
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Sites / Servers</SelectItem>
-                {update.perServer.map((s) => (
+                {serverOptions.map((s) => (
                   <SelectItem key={s.serverId} value={s.serverId}>
                     {s.siteCode} · {s.serverName}
                   </SelectItem>

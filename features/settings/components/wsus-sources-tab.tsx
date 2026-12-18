@@ -274,6 +274,7 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
           <DataTable
             columns={columns}
             data={servers}
+            getRowId={(row) => row.id}
             hidePagination
             searchPlaceholder="Filter configured WSUS sources..."
           />

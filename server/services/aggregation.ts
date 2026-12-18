@@ -1,5 +1,6 @@
 import { format, parseISO } from "date-fns";
 import { DEFAULT_MONITORING_THRESHOLDS } from "@/lib/constants";
+import { warnOnDuplicateKeysInDev } from "@/lib/key-validation";
 import type {
   AggregatedUpdateSummary,
   ApprovalConsensus,
@@ -337,13 +338,46 @@ export function aggregateUpdatesByKb(dataset: WsusDataset): AggregatedUpdateSumm
       approvalConsensus = "declined";
     }
 
-    // Per-server rollout stats + deduplicated fleet-wide client status per KB
+    // Group updates by serverId so each WSUS server produces exactly one rollout row per KB
+    const updatesByServer = new Map<string, UpdateRecord[]>();
+    for (const upd of groupUpdates) {
+      const arr = updatesByServer.get(upd.serverId);
+      if (arr) arr.push(upd);
+      else updatesByServer.set(upd.serverId, [upd]);
+    }
+
     const perServer: PerServerUpdateRollout[] = [];
     const seenClientForKb = new Map<string, ComputerUpdateStatusRecord["installationStatus"]>();
 
-    for (const upd of groupUpdates) {
-      const serverName = serverMap.get(upd.serverId) ?? "Unknown";
-      const list = statusesByUpdateId.get(upd.id) ?? [];
+    for (const [serverId, serverUpdates] of updatesByServer.entries()) {
+      const serverName = serverMap.get(serverId) ?? "Unknown";
+      const seenClientOnServer = new Map<
+        string,
+        ComputerUpdateStatusRecord["installationStatus"]
+      >();
+
+      for (const upd of serverUpdates) {
+        const list = statusesByUpdateId.get(upd.id) ?? [];
+        for (const st of list) {
+          const prevServer = seenClientOnServer.get(st.computerId);
+          if (
+            !prevServer ||
+            statusSeverityRank(st.installationStatus) > statusSeverityRank(prevServer)
+          ) {
+            seenClientOnServer.set(st.computerId, st.installationStatus);
+          }
+
+          const cKey = canonicalKeyById.get(st.computerId) ?? st.computerId;
+          const prevFleet = seenClientForKb.get(cKey);
+          // Priority if client exists on multiple servers: failed > needed > pending > installed > not_applicable
+          if (
+            !prevFleet ||
+            statusSeverityRank(st.installationStatus) > statusSeverityRank(prevFleet)
+          ) {
+            seenClientForKb.set(cKey, st.installationStatus);
+          }
+        }
+      }
 
       let sInstalled = 0;
       let sNeeded = 0;
@@ -351,28 +385,29 @@ export function aggregateUpdatesByKb(dataset: WsusDataset): AggregatedUpdateSumm
       let sFailed = 0;
       let sNa = 0;
 
-      for (const st of list) {
-        if (isInstalledStatus(st.installationStatus)) sInstalled++;
-        else if (st.installationStatus === "needed") sNeeded++;
-        else if (st.installationStatus === "pending") sPending++;
-        else if (st.installationStatus === "failed") sFailed++;
+      for (const status of seenClientOnServer.values()) {
+        if (isInstalledStatus(status)) sInstalled++;
+        else if (status === "needed") sNeeded++;
+        else if (status === "pending") sPending++;
+        else if (status === "failed") sFailed++;
         else sNa++;
-
-        const cKey = canonicalKeyById.get(st.computerId) ?? st.computerId;
-        const prev = seenClientForKb.get(cKey);
-        // Priority if client exists on multiple servers: failed > needed > pending > installed > not_applicable
-        if (!prev || statusSeverityRank(st.installationStatus) > statusSeverityRank(prev)) {
-          seenClientForKb.set(cKey, st.installationStatus);
-        }
       }
+
+      const serverApprovals = new Set(serverUpdates.map((u) => u.approvalStatus));
+      const serverApprovalStatus: UpdateRecord["approvalStatus"] = serverApprovals.has("approved")
+        ? "approved"
+        : serverApprovals.size === 1 && serverApprovals.has("declined")
+          ? "declined"
+          : "not_approved";
 
       const sReq = sInstalled + sNeeded + sPending + sFailed;
       perServer.push({
-        serverId: upd.serverId,
+        serverId,
         serverName,
         siteCode: extractSiteCode(serverName),
-        updateId: upd.id,
-        approvalStatus: upd.approvalStatus,
+        updateId: serverUpdates[0].id,
+        updateIds: serverUpdates.map((u) => u.id),
+        approvalStatus: serverApprovalStatus,
         requiredCount: sReq,
         installedCount: sInstalled,
         neededCount: sNeeded,
@@ -382,6 +417,8 @@ export function aggregateUpdatesByKb(dataset: WsusDataset): AggregatedUpdateSumm
         deploymentRate: sReq > 0 ? Number(((sInstalled / sReq) * 100).toFixed(1)) : 100,
       });
     }
+
+    warnOnDuplicateKeysInDev("aggregateUpdatesByKb.perServer", perServer, (p) => p.serverId);
 
     let installedCount = 0;
     let neededCount = 0;
@@ -432,6 +469,7 @@ export function aggregateUpdatesByKb(dataset: WsusDataset): AggregatedUpdateSumm
     });
   }
 
+  warnOnDuplicateKeysInDev("aggregateUpdatesByKb", aggregated, (u) => u.kbNumber);
   return aggregated.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate));
 }
 

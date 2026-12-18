@@ -284,6 +284,7 @@ export function UpdatesClient({
       <DataTable
         columns={columns}
         data={filtered}
+        getRowId={(row) => row.kbNumber}
         initialPageSize={20}
         searchPlaceholder="Search KB number, update title, or product..."
         onRowClick={(row) => router.push(`/updates/${encodeURIComponent(row.kbNumber)}`)}
