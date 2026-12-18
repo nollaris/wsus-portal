@@ -14,7 +14,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -155,15 +154,8 @@ export function ComplianceClient({ data }: { data: ComplianceOverviewData }) {
     },
     {
       accessorKey: "serverName",
-      header: "Site / Server",
-      cell: ({ row }) => (
-        <div className="flex items-center gap-1.5">
-          <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0">
-            {row.original.siteCode}
-          </Badge>
-          <span className="text-xs">{row.original.serverName}</span>
-        </div>
-      ),
+      header: "Server",
+      cell: ({ row }) => <span className="text-xs font-medium">{row.original.serverName}</span>,
     },
     {
       accessorKey: "operatingSystem",

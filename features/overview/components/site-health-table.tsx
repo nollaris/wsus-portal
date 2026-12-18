@@ -87,9 +87,13 @@ export function SiteHealthTable({ servers }: { servers: SiteServerHealthRow[] })
                       className="cursor-pointer hover:bg-muted/50"
                     >
                       <TableCell className="px-3 py-2.5">
-                        <Badge variant="outline" className="font-mono text-xs">
-                          {srv.siteCode}
-                        </Badge>
+                        {srv.siteCode ? (
+                          <Badge variant="outline" className="font-mono text-xs">
+                            {srv.siteCode}
+                          </Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">-</span>
+                        )}
                       </TableCell>
                       <TableCell className="px-3 py-2.5">
                         <div className="flex flex-col">
@@ -97,9 +101,11 @@ export function SiteHealthTable({ servers }: { servers: SiteServerHealthRow[] })
                             <Server className="size-3.5 text-muted-foreground" />
                             {srv.name}
                           </span>
-                          <span className="text-[11px] text-muted-foreground">
-                            {srv.location}
-                          </span>
+                          {srv.location && (
+                            <span className="text-[11px] text-muted-foreground">
+                              {srv.location}
+                            </span>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell className="px-3 py-2.5">
@@ -166,12 +172,9 @@ export function SiteHealthTable({ servers }: { servers: SiteServerHealthRow[] })
             <>
               <SheetHeader>
                 <SheetTitle className="flex items-center gap-2">
-                  <Badge variant="outline" className="font-mono text-xs">
-                    {selected.siteCode}
-                  </Badge>
                   <span>{selected.name}</span>
                 </SheetTitle>
-                <SheetDescription>{selected.location}</SheetDescription>
+                <SheetDescription>{selected.location || "-"}</SheetDescription>
               </SheetHeader>
 
               <div className="space-y-4 px-4 pb-6 text-sm">

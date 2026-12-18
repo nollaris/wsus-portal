@@ -54,9 +54,11 @@ export function ClientDetailClient({ data }: { data: ClientDetailData }) {
       accessorKey: "title",
       header: ({ column }) => <SortableHeader column={column} title="Update Title" />,
       cell: ({ row }) => (
-        <div className="max-w-md space-y-0.5">
-          <p className="font-medium text-sm line-clamp-1">{row.original.title}</p>
-          <p className="text-xs text-muted-foreground">
+        <div className="min-w-64 max-w-lg space-y-0.5 whitespace-normal">
+          <p className="font-medium text-sm whitespace-normal break-words [overflow-wrap:anywhere]">
+            {row.original.title}
+          </p>
+          <p className="text-xs text-muted-foreground whitespace-normal break-words">
             {row.original.classificationName} · {row.original.product} ({row.original.architecture})
           </p>
         </div>
@@ -121,7 +123,7 @@ export function ClientDetailClient({ data }: { data: ClientDetailData }) {
     <div className="space-y-6">
       <PageHeader
         title={client.computerName}
-        description={`${client.fqdn} · ${client.operatingSystem} (${client.osBuild})`}
+        description={`${client.fqdn} · ${client.operatingSystem}${client.osBuild ? ` (${client.osBuild})` : ""}`}
         actions={
           <Button
             variant="outline"
@@ -147,12 +149,22 @@ export function ClientDetailClient({ data }: { data: ClientDetailData }) {
                 href={`/events?tab=sync&server=${client.serverId}`}
                 className="font-medium hover:underline"
               >
-                {client.siteCode} · {client.serverName}
+                {client.serverName}
               </Link>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground">Computer Group</p>
-              <p className="font-medium">{client.groupName}</p>
+              <p className="text-xs text-muted-foreground">Computer Groups</p>
+              {client.groupNames && client.groupNames.length > 0 ? (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {client.groupNames.map((group) => (
+                    <Badge key={group} variant="secondary" className="text-xs font-normal">
+                      {group}
+                    </Badge>
+                  ))}
+                </div>
+              ) : (
+                <p className="font-medium text-muted-foreground">-</p>
+              )}
             </div>
             <div>
               <p className="text-xs text-muted-foreground">IP / Architecture</p>

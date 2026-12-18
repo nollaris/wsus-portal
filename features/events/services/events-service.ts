@@ -1,6 +1,5 @@
 import {
   computeSiteServerHealth,
-  extractSiteCode,
   parseThresholds,
 } from "@/server/services/aggregation";
 import { getCachedFullDataset } from "@/server/services/dataset-cache";
@@ -11,17 +10,17 @@ export async function getEventsSyncOverview(): Promise<ActivitySyncOverviewData>
   const thresholds = parseThresholds(dataset.systemSettings);
   const siteHealth = computeSiteServerHealth(dataset, thresholds);
 
-  const serverMap = new Map(dataset.servers.map((s) => [s.id, s.name]));
+  const serverById = new Map(dataset.servers.map((s) => [s.id, s]));
   const compMap = new Map(dataset.computers.map((c) => [c.id, c.computerName]));
 
   const syncHistories = [...dataset.syncHistories]
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
     .map((sh) => {
-      const srvName = serverMap.get(sh.serverId) ?? "Unknown";
+      const srv = serverById.get(sh.serverId);
       return {
         ...sh,
-        serverName: srvName,
-        siteCode: extractSiteCode(srvName),
+        serverName: srv?.name ?? "Unknown",
+        siteCode: srv?.location?.trim() || "",
       };
     });
 
@@ -29,7 +28,7 @@ export async function getEventsSyncOverview(): Promise<ActivitySyncOverviewData>
     .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
     .map((l) => ({
       ...l,
-      serverName: l.serverId ? serverMap.get(l.serverId) ?? null : null,
+      serverName: l.serverId ? serverById.get(l.serverId)?.name ?? null : null,
       computerName: l.computerId ? compMap.get(l.computerId) ?? null : null,
     }));
 
@@ -71,7 +70,7 @@ export async function getEventsSyncOverview(): Promise<ActivitySyncOverviewData>
     servers: dataset.servers.map((s) => ({
       id: s.id,
       name: s.name,
-      siteCode: extractSiteCode(s.name),
+      siteCode: s.location?.trim() || "",
     })),
   };
 }

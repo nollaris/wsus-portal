@@ -140,7 +140,7 @@ export function getApprovalConsensusMeta(status: ApprovalConsensus): {
 } {
   switch (status) {
     case "all_approved":
-      return { label: "Approved (All Sites)", tone: "success" };
+      return { label: "Approved", tone: "success" };
     case "partial":
       return { label: "Partial Approval", tone: "warning" };
     case "not_approved":

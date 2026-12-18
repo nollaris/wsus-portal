@@ -148,7 +148,10 @@ export async function getReportData(
   }
   if (filters.groupId && filters.groupId !== "all") {
     clients = clients.filter(
-      (c) => c.groupId === filters.groupId || c.groupName === filters.groupId
+      (c) =>
+        c.groupId === filters.groupId ||
+        c.groupName === filters.groupId ||
+        (c.groupNames ?? []).includes(filters.groupId!)
     );
   }
 
@@ -186,11 +189,11 @@ export async function getReportData(
         ],
         rows: clients.map((c) => ({
           computerName: c.computerName,
-          siteCode: c.siteCode,
+          siteCode: c.siteCode || "-",
           wsusServer: c.serverName,
           ipAddress: c.ipAddress,
           operatingSystem: c.operatingSystem,
-          computerGroup: c.groupName,
+          computerGroup: c.groupNames?.length ? c.groupNames.join(", ") : "-",
           clientStatus: c.clientStatus,
           rebootRequired: c.rebootRequired ? "Yes" : "No",
           lastReport: c.lastStatusReportAt
@@ -236,7 +239,7 @@ export async function getReportData(
         ],
         rows: clients.map((c) => ({
           computerName: c.computerName,
-          siteCode: c.siteCode,
+          siteCode: c.siteCode || "-",
           wsusServer: c.serverName,
           operatingSystem: c.operatingSystem,
           requiredUpdates: c.requiredUpdates,
@@ -410,9 +413,9 @@ export async function getReportData(
           { key: "patchDeploymentRate", label: "Compliance %" },
         ],
         rows: servers.map((s) => ({
-          siteCode: s.siteCode,
+          siteCode: s.location?.trim() || "-",
           name: s.name,
-          location: s.location,
+          location: s.location?.trim() || "-",
           connectionStatus: s.connectionStatus,
           lastSyncStatus: s.lastSyncStatus,
           totalClients: s.totalClients,

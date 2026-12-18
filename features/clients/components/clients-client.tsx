@@ -61,7 +61,7 @@ export function ClientsClient({
     return clients.filter((c) => {
       if (serverFilter !== "all" && c.serverId !== serverFilter) return false;
       if (osFilter !== "all" && c.operatingSystem !== osFilter) return false;
-      if (groupFilter !== "all" && c.groupName !== groupFilter) return false;
+      if (groupFilter !== "all" && !(c.groupNames ?? []).includes(groupFilter)) return false;
       if (statusFilter !== "all") {
         if (statusFilter === "not_reporting") {
           if (c.clientStatus === "reporting") return false;
@@ -149,30 +149,50 @@ export function ClientsClient({
     },
     {
       accessorKey: "serverName",
-      header: ({ column }) => <SortableHeader column={column} title="Site / Server" />,
+      header: ({ column }) => <SortableHeader column={column} title="Server" />,
       cell: ({ row }) => (
-        <div className="space-y-0.5">
-          <div className="flex items-center gap-1.5">
-            <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0">
-              {row.original.siteCode}
-            </Badge>
-            <span className="text-xs font-medium">{row.original.serverName}</span>
-          </div>
-          <p className="text-[11px] text-muted-foreground">{row.original.groupName}</p>
-        </div>
+        <span className="text-xs font-medium">{row.original.serverName}</span>
       ),
     },
     {
       accessorKey: "operatingSystem",
       header: ({ column }) => <SortableHeader column={column} title="Operating System" />,
-      cell: ({ row }) => (
-        <div className="space-y-0.5">
-          <p className="text-xs font-medium">{row.original.operatingSystem}</p>
-          <p className="font-mono text-[11px] text-muted-foreground">
-            {row.original.osVersion} · {row.original.osBuild}
-          </p>
-        </div>
-      ),
+      cell: ({ row }) => {
+        const versionMeta = [row.original.osVersion, row.original.osBuild]
+          .filter(Boolean)
+          .join(" · ");
+        return (
+          <div className="space-y-0.5 whitespace-normal">
+            <p className="text-xs font-medium">{row.original.operatingSystem}</p>
+            {versionMeta && (
+              <p className="font-mono text-[11px] text-muted-foreground">{versionMeta}</p>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "groupName",
+      header: ({ column }) => <SortableHeader column={column} title="Computer Groups" />,
+      cell: ({ row }) => {
+        const groupList = row.original.groupNames ?? [];
+        if (groupList.length === 0) {
+          return <span className="text-xs text-muted-foreground">-</span>;
+        }
+        return (
+          <div className="flex flex-wrap gap-1 max-w-60 whitespace-normal">
+            {groupList.map((group) => (
+              <Badge
+                key={`${row.original.serverId}:${row.original.id}:${group}`}
+                variant="secondary"
+                className="text-[11px] font-normal px-1.5 py-0"
+              >
+                {group}
+              </Badge>
+            ))}
+          </div>
+        );
+      },
     },
     {
       accessorKey: "clientStatus",
@@ -248,14 +268,14 @@ export function ClientsClient({
 
   const selectedServerLabel =
     serverFilter === "all"
-      ? "All Sites / Servers"
-      : servers.find((s) => s.id === serverFilter)?.name ?? "All Sites / Servers";
+      ? "All Servers"
+      : servers.find((s) => s.id === serverFilter)?.name ?? "All Servers";
 
   const reportingFilterLabel =
     statusFilter === "all"
       ? "All Reporting"
       : statusFilter === "not_reporting"
-        ? "Not Reporting (All)"
+        ? "Not Reporting"
         : getClientStatusMeta(statusFilter as ClientSummary["clientStatus"]).label;
 
   const complianceFilterLabel =
@@ -292,10 +312,10 @@ export function ClientsClient({
                 <SelectValue>{selectedServerLabel}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Sites / Servers</SelectItem>
+                <SelectItem value="all">All Servers</SelectItem>
                 {servers.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.siteCode} · {s.name}
+                    {s.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -308,7 +328,7 @@ export function ClientsClient({
               <SelectContent>
                 <SelectItem value="all">All Reporting</SelectItem>
                 <SelectItem value="reporting">Reporting</SelectItem>
-                <SelectItem value="not_reporting">Not Reporting (All)</SelectItem>
+                <SelectItem value="not_reporting">Not Reporting</SelectItem>
                 <SelectItem value="stale">Stale</SelectItem>
                 <SelectItem value="never_reported">Never Reported</SelectItem>
                 <SelectItem value="error">Error</SelectItem>

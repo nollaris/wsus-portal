@@ -141,14 +141,9 @@ export function EventsSyncClient({
   const syncColumns: ColumnDef<SyncRow>[] = [
     {
       accessorKey: "serverName",
-      header: ({ column }) => <SortableHeader column={column} title="Site / Server" />,
+      header: ({ column }) => <SortableHeader column={column} title="Server" />,
       cell: ({ row }) => (
-        <div className="flex items-center gap-1.5">
-          <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0">
-            {row.original.siteCode}
-          </Badge>
-          <span className="text-xs font-medium">{row.original.serverName}</span>
-        </div>
+        <span className="text-xs font-medium">{row.original.serverName}</span>
       ),
     },
     {
@@ -274,8 +269,8 @@ export function EventsSyncClient({
 
   const selectedServerName =
     serverFilter === "all"
-      ? "All Sites / Servers"
-      : data.servers.find((s) => s.id === serverFilter)?.name ?? "All Sites / Servers";
+      ? "All Servers"
+      : data.servers.find((s) => s.id === serverFilter)?.name ?? "All Servers";
 
   return (
     <div className="space-y-5">
@@ -306,10 +301,10 @@ export function EventsSyncClient({
               <SelectValue>{selectedServerName}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Sites / Servers</SelectItem>
+              <SelectItem value="all">All Servers</SelectItem>
               {data.servers.map((s) => (
                 <SelectItem key={s.id} value={s.id}>
-                  {s.siteCode} · {s.name}
+                  {s.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -349,9 +344,13 @@ export function EventsSyncClient({
                       return (
                         <TableRow key={srv.id}>
                           <TableCell className="px-3 py-2">
-                            <Badge variant="outline" className="font-mono text-[10px]">
-                              {srv.siteCode}
-                            </Badge>
+                            {srv.siteCode ? (
+                              <Badge variant="outline" className="font-mono text-[10px]">
+                                {srv.siteCode}
+                              </Badge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">-</span>
+                            )}
                           </TableCell>
                           <TableCell className="px-3 py-2 text-xs font-medium">
                             <span className="inline-flex items-center gap-1.5">

@@ -86,8 +86,8 @@ export async function getComplianceOverview(): Promise<ComplianceOverviewData> {
   const rebootPendingClients = clients.filter((c) => c.rebootRequired).length;
 
   const byServer: ComplianceBreakdownItem[] = siteHealth.map((s) => ({
-    name: `${s.siteCode} (${s.name})`,
-    subLabel: s.location,
+    name: s.name,
+    subLabel: s.location || undefined,
     totalClients: s.totalClients,
     compliantClients: s.compliantClients,
     requiredUpdates: s.installedCount + s.pendingUpdates + s.failedInstallations,

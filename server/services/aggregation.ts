@@ -1,6 +1,7 @@
 import { format, parseISO } from "date-fns";
 import { DEFAULT_MONITORING_THRESHOLDS } from "@/lib/constants";
 import { warnOnDuplicateKeysInDev } from "@/lib/key-validation";
+import { resolveComputerOperatingSystems } from "@/server/services/operating-system";
 import type {
   AggregatedUpdateSummary,
   ApprovalConsensus,
@@ -137,15 +138,76 @@ export function deduplicateComputers(computers: ComputerRecord[]): {
   };
 }
 
+export function buildSecurityClassificationIds(
+  classifications: WsusDataset["classifications"]
+): Set<string> {
+  const ids = new Set<string>();
+  for (const c of classifications) {
+    if (c.slug === "security-updates" || c.name.toLowerCase().includes("security")) {
+      ids.add(c.id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * Builds per-computer target group names scoped strictly to each computer's owning WSUS server.
+ * Always excludes the built-in "All Computers" group.
+ */
+export function buildComputerGroupNamesMap(dataset: WsusDataset): Map<string, string[]> {
+  const groupByServerAndId = new Map<string, string>();
+  for (const g of dataset.computerGroups) {
+    groupByServerAndId.set(`${g.serverId}:${g.id}`, g.name.trim());
+  }
+
+  const computerServerById = new Map(dataset.computers.map((c) => [c.id, c.serverId]));
+  const membershipsByComputer = new Map<string, Set<string>>();
+  const hasExplicitMembershipRow = new Set<string>();
+
+  if (dataset.computerGroupMemberships) {
+    for (const m of dataset.computerGroupMemberships) {
+      const serverId = computerServerById.get(m.computerId);
+      if (!serverId) continue;
+      hasExplicitMembershipRow.add(m.computerId);
+      const groupName = groupByServerAndId.get(`${serverId}:${m.groupId}`);
+      if (!groupName || groupName.toLowerCase() === "all computers") continue;
+      const set = membershipsByComputer.get(m.computerId) ?? new Set<string>();
+      set.add(groupName);
+      membershipsByComputer.set(m.computerId, set);
+    }
+  }
+
+  const result = new Map<string, string[]>();
+  for (const comp of dataset.computers) {
+    if (!hasExplicitMembershipRow.has(comp.id) && comp.groupId) {
+      const fallbackName = groupByServerAndId.get(`${comp.serverId}:${comp.groupId}`);
+      if (fallbackName && fallbackName.toLowerCase() !== "all computers") {
+        result.set(comp.id, [fallbackName]);
+        continue;
+      }
+    }
+    const set = membershipsByComputer.get(comp.id);
+    result.set(comp.id, set ? [...set].sort((a, b) => a.localeCompare(b)) : []);
+  }
+  return result;
+}
+
 export function computeClientSummaries(
   dataset: WsusDataset,
   thresholds: MonitoringThresholds
 ): ClientSummary[] {
   const { canonicalComputers } = deduplicateComputers(dataset.computers);
-  const serverMap = new Map(dataset.servers.map((s) => [s.id, s.name]));
-  const groupMap = new Map(dataset.computerGroups.map((g) => [g.id, g.name]));
+  const serverById = new Map(dataset.servers.map((s) => [s.id, s]));
+  const groupNamesByComputer = buildComputerGroupNamesMap(dataset);
   const updateMap = new Map(dataset.updates.map((u) => [u.id, u]));
   const clsMap = new Map(dataset.classifications.map((c) => [c.id, c]));
+  const securityClassificationIds = buildSecurityClassificationIds(dataset.classifications);
+  const resolvedOsByComputer = resolveComputerOperatingSystems({
+    computers: canonicalComputers,
+    statuses: dataset.computerUpdateStatuses,
+    updates: dataset.updates,
+    securityClassificationIds,
+  });
 
   const statusesByClient = new Map<string, ComputerUpdateStatusRecord[]>();
   for (const st of dataset.computerUpdateStatuses) {
@@ -155,7 +217,11 @@ export function computeClientSummaries(
   }
 
   return canonicalComputers.map((comp) => {
-    const serverName = serverMap.get(comp.serverId) ?? "Unknown";
+    const srv = serverById.get(comp.serverId);
+    const serverName = srv?.name ?? "Unknown";
+    const siteCode = srv?.location?.trim() || "";
+    const groupNames = groupNamesByComputer.get(comp.id) ?? [];
+    const resolvedOs = resolvedOsByComputer.get(comp.id);
     const list = statusesByClient.get(comp.id) ?? [];
 
     let installedUpdates = 0;
@@ -204,9 +270,12 @@ export function computeClientSummaries(
 
     return {
       ...comp,
+      operatingSystem: resolvedOs?.label ?? (comp.operatingSystem || "Unknown"),
+      resolvedOsSource: resolvedOs?.source ?? "wsus_metadata",
       serverName,
-      siteCode: extractSiteCode(serverName),
-      groupName: groupMap.get(comp.groupId) ?? "Unassigned",
+      siteCode,
+      groupName: groupNames.length > 0 ? groupNames.join(", ") : "-",
+      groupNames,
       installedUpdates,
       missingUpdates: totalMissingOrPending,
       missingSecurityUpdates,
@@ -271,7 +340,7 @@ export function computeSiteServerHealth(
 
     return {
       ...server,
-      siteCode: extractSiteCode(server.name),
+      siteCode: server.location?.trim() || "",
       totalClients,
       reportingClients,
       reportingRate,
@@ -297,7 +366,7 @@ export function computeSiteServerHealth(
 
 export function aggregateUpdatesByKb(dataset: WsusDataset): AggregatedUpdateSummary[] {
   const { canonicalKeyById } = deduplicateComputers(dataset.computers);
-  const serverMap = new Map(dataset.servers.map((s) => [s.id, s.name]));
+  const serverById = new Map(dataset.servers.map((s) => [s.id, s]));
   const clsMap = new Map(dataset.classifications.map((c) => [c.id, c]));
 
   const statusesByUpdateId = new Map<string, ComputerUpdateStatusRecord[]>();
@@ -354,7 +423,9 @@ export function aggregateUpdatesByKb(dataset: WsusDataset): AggregatedUpdateSumm
     const seenClientForKb = new Map<string, ComputerUpdateStatusRecord["installationStatus"]>();
 
     for (const [serverId, serverUpdates] of updatesByServer.entries()) {
-      const serverName = serverMap.get(serverId) ?? "Unknown";
+      const srv = serverById.get(serverId);
+      const serverName = srv?.name ?? "Unknown";
+      const siteCode = srv?.location?.trim() || "";
       const seenClientOnServer = new Map<
         string,
         ComputerUpdateStatusRecord["installationStatus"]
@@ -408,7 +479,7 @@ export function aggregateUpdatesByKb(dataset: WsusDataset): AggregatedUpdateSumm
       perServer.push({
         serverId,
         serverName,
-        siteCode: extractSiteCode(serverName),
+        siteCode,
         updateId: serverUpdates[0].id,
         updateIds: serverUpdates.map((u) => u.id),
         approvalStatus: serverApprovalStatus,

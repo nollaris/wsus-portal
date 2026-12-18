@@ -273,10 +273,10 @@ export function AppHeader({
                           key={u.canonicalUpdateId ?? u.kbNumber}
                           href={`/updates/${encodeURIComponent(u.canonicalUpdateId ?? u.kbNumber)}`}
                           onClick={() => setSearchOpen(false)}
-                          className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
+                          className="flex items-start justify-between gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
                         >
-                          <span className="flex items-center gap-2 min-w-0">
-                            <Package className="size-3.5 shrink-0 text-muted-foreground" />
+                          <span className="flex items-start gap-2 min-w-0">
+                            <Package className="size-3.5 mt-0.5 shrink-0 text-muted-foreground" />
                             <span className="font-mono text-xs font-semibold shrink-0">
                               {u.kbNumber}
                             </span>
@@ -285,7 +285,9 @@ export function AppHeader({
                                 {u.architecture}
                               </span>
                             )}
-                            <span className="truncate">{u.title}</span>
+                            <span className="whitespace-normal break-words [overflow-wrap:anywhere]">
+                              {u.title}
+                            </span>
                           </span>
                           <span className="text-xs text-muted-foreground shrink-0">
                             {u.serversCount} servers

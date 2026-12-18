@@ -302,6 +302,7 @@ export class PrismaWsusRepository implements WsusRepository {
     const [
       servers,
       computerGroups,
+      computerGroupMemberships,
       computers,
       classifications,
       serverUpdates,
@@ -327,6 +328,13 @@ export class PrismaWsusRepository implements WsusRepository {
           name: true,
           description: true,
           createdAt: true,
+        },
+      }),
+      prisma.computerGroupMembership.findMany({
+        where: serverFilter ? { computer: serverFilter } : undefined,
+        select: {
+          computerId: true,
+          groupId: true,
         },
       }),
       prisma.computer.findMany({
@@ -442,6 +450,7 @@ export class PrismaWsusRepository implements WsusRepository {
         ...g,
         createdAt: g.createdAt.toISOString(),
       })),
+      computerGroupMemberships,
       computers: computers.map((c) => mapComputer(c, fallbackGroupByServer)),
       classifications,
       updates: serverUpdates.map(mapServerUpdate),

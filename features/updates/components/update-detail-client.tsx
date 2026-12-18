@@ -85,15 +85,8 @@ export function UpdateDetailClient({ data }: { data: AggregatedUpdateDetailData 
     },
     {
       accessorKey: "serverName",
-      header: ({ column }) => <SortableHeader column={column} title="Site / Server" />,
-      cell: ({ row }) => (
-        <div className="flex items-center gap-1.5">
-          <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0">
-            {row.original.siteCode}
-          </Badge>
-          <span className="text-xs">{row.original.serverName}</span>
-        </div>
-      ),
+      header: ({ column }) => <SortableHeader column={column} title="Server" />,
+      cell: ({ row }) => <span className="text-xs font-medium">{row.original.serverName}</span>,
     },
     {
       accessorKey: "operatingSystem",
@@ -169,9 +162,8 @@ export function UpdateDetailClient({ data }: { data: AggregatedUpdateDetailData 
 
   const selectedServerName =
     serverFilter === "all"
-      ? "All Sites / Servers"
-      : serverOptions.find((s) => s.serverId === serverFilter)?.serverName ??
-        "All Sites / Servers";
+      ? "All Servers"
+      : serverOptions.find((s) => s.serverId === serverFilter)?.serverName ?? "All Servers";
 
   return (
     <div className="space-y-6">
@@ -286,9 +278,13 @@ export function UpdateDetailClient({ data }: { data: AggregatedUpdateDetailData 
                   return (
                     <TableRow key={`${ps.serverId}:${ps.updateId}`}>
                       <TableCell className="px-3 py-2">
-                        <Badge variant="outline" className="font-mono text-[10px]">
-                          {ps.siteCode}
-                        </Badge>
+                        {ps.siteCode ? (
+                          <Badge variant="outline" className="font-mono text-[10px]">
+                            {ps.siteCode}
+                          </Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">-</span>
+                        )}
                       </TableCell>
                       <TableCell className="px-3 py-2 text-xs font-medium">
                         {ps.serverName}
@@ -345,10 +341,10 @@ export function UpdateDetailClient({ data }: { data: AggregatedUpdateDetailData 
                 <SelectValue>{selectedServerName}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Sites / Servers</SelectItem>
+                <SelectItem value="all">All Servers</SelectItem>
                 {serverOptions.map((s) => (
                   <SelectItem key={s.serverId} value={s.serverId}>
-                    {s.siteCode} · {s.serverName}
+                    {s.serverName}
                   </SelectItem>
                 ))}
               </SelectContent>

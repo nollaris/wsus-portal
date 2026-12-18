@@ -1,4 +1,9 @@
-import { aggregateUpdatesByKb, extractSiteCode } from "@/server/services/aggregation";
+import {
+  aggregateUpdatesByKb,
+  buildComputerGroupNamesMap,
+  buildSecurityClassificationIds,
+} from "@/server/services/aggregation";
+import { resolveComputerOperatingSystems } from "@/server/services/operating-system";
 import { getCachedFullDataset } from "@/server/services/dataset-cache";
 import type {
   AggregatedUpdateDetailData,
@@ -24,7 +29,7 @@ export async function getAggregatedUpdatesOverview(): Promise<{
     servers: dataset.servers.map((s) => ({
       id: s.id,
       name: s.name,
-      siteCode: extractSiteCode(s.name),
+      siteCode: s.location?.trim() || "",
     })),
   };
 }
@@ -45,26 +50,35 @@ export async function getAggregatedUpdateDetail(
     summary.perServer.flatMap((p) => p.updateIds ?? [p.updateId])
   );
   const compMap = new Map(dataset.computers.map((c) => [c.id, c]));
-  const serverMap = new Map(dataset.servers.map((s) => [s.id, s.name]));
-  const groupMap = new Map(dataset.computerGroups.map((g) => [g.id, g.name]));
+  const serverById = new Map(dataset.servers.map((s) => [s.id, s]));
+  const groupNamesByComputer = buildComputerGroupNamesMap(dataset);
+  const resolvedOsByComputer = resolveComputerOperatingSystems({
+    computers: dataset.computers,
+    statuses: dataset.computerUpdateStatuses,
+    updates: dataset.updates,
+    securityClassificationIds: buildSecurityClassificationIds(dataset.classifications),
+  });
 
   const targets: UpdateTargetClient[] = dataset.computerUpdateStatuses
     .filter((st) => updateIds.has(st.updateId))
     .map((st): UpdateTargetClient | null => {
       const comp = compMap.get(st.computerId);
       if (!comp) return null;
-      const serverName = serverMap.get(comp.serverId) ?? "Unknown";
+      const srv = serverById.get(comp.serverId);
+      const serverName = srv?.name ?? "Unknown";
+      const groupNames = groupNamesByComputer.get(comp.id) ?? [];
       return {
         statusId: st.id,
         serverId: comp.serverId,
         serverName,
-        siteCode: extractSiteCode(serverName),
+        siteCode: srv?.location?.trim() || "",
         computerId: comp.id,
         computerName: comp.computerName,
         ipAddress: comp.ipAddress,
-        operatingSystem: comp.operatingSystem,
+        operatingSystem:
+          resolvedOsByComputer.get(comp.id)?.label ?? (comp.operatingSystem || "Unknown"),
         computerArchitecture: comp.architecture,
-        groupName: groupMap.get(comp.groupId) ?? "Unassigned",
+        groupName: groupNames.length > 0 ? groupNames.join(", ") : "-",
         clientStatus: comp.clientStatus,
         rebootRequired: comp.rebootRequired,
         installationStatus: st.installationStatus,

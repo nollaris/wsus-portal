@@ -222,6 +222,7 @@ export interface SystemSettingRecord {
 export interface WsusDataset {
   servers: WsusServerRecord[];
   computerGroups: ComputerGroupRecord[];
+  computerGroupMemberships?: Array<{ computerId: string; groupId: string }>;
   computers: ComputerRecord[];
   classifications: UpdateClassificationRecord[];
   updates: UpdateRecord[];
@@ -277,6 +278,8 @@ export interface ClientSummary extends ComputerRecord {
   serverName: string;
   siteCode: string;
   groupName: string;
+  groupNames?: string[];
+  resolvedOsSource?: "latest_security_cumulative_update" | "wsus_metadata";
   installedUpdates: number;
   missingUpdates: number;
   missingSecurityUpdates: number;

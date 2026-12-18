@@ -143,13 +143,10 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
         return (
           <div className="space-y-0.5">
             <div className="flex items-center gap-1.5 font-medium">
-              <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0">
-                {srv.siteCode}
-              </Badge>
               <Server className="size-3.5 text-muted-foreground" />
               <span>{srv.name}</span>
             </div>
-            <p className="text-xs text-muted-foreground">{srv.location}</p>
+            {srv.location && <p className="text-xs text-muted-foreground">{srv.location}</p>}
           </div>
         );
       },

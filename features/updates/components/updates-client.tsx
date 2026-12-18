@@ -149,7 +149,7 @@ export function UpdatesClient({
       cell: ({ row }) => {
         const u = row.original;
         return (
-          <div className="max-w-md space-y-1">
+          <div className="min-w-72 max-w-lg space-y-1 whitespace-normal">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-mono text-xs font-semibold text-foreground">
                 {u.kbNumber}
@@ -177,8 +177,10 @@ export function UpdatesClient({
                 · {u.serversCount} WSUS servers
               </span>
             </div>
-            <p className="text-sm font-medium line-clamp-1">{u.title}</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm font-medium whitespace-normal break-words [overflow-wrap:anywhere]">
+              {u.title}
+            </p>
+            <p className="text-xs text-muted-foreground whitespace-normal break-words">
               {u.classificationName} · {u.product} ({u.architecture})
             </p>
           </div>
@@ -268,8 +270,8 @@ export function UpdatesClient({
 
   const selectedServerName =
     serverFilter === "all"
-      ? "All Sites / Servers"
-      : servers.find((s) => s.id === serverFilter)?.name ?? "All Sites / Servers";
+      ? "All Servers"
+      : servers.find((s) => s.id === serverFilter)?.name ?? "All Servers";
 
   return (
     <div className="space-y-5">
@@ -322,7 +324,7 @@ export function UpdatesClient({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Approvals</SelectItem>
-                <SelectItem value="all_approved">Approved (All Sites)</SelectItem>
+                <SelectItem value="all_approved">Approved</SelectItem>
                 <SelectItem value="partial">Partial Approval</SelectItem>
                 <SelectItem value="not_approved">Not Approved</SelectItem>
                 <SelectItem value="declined">Declined</SelectItem>
@@ -352,10 +354,10 @@ export function UpdatesClient({
                       <SelectValue>{selectedServerName}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All Sites / Servers</SelectItem>
+                      <SelectItem value="all">All Servers</SelectItem>
                       {servers.map((s) => (
                         <SelectItem key={s.id} value={s.id}>
-                          {s.siteCode} · {s.name}
+                          {s.name}
                         </SelectItem>
                       ))}
                     </SelectContent>

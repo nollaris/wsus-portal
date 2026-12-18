@@ -16,7 +16,9 @@ export function PageHeader({
     <div className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">{title}</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground break-words [overflow-wrap:anywhere]">
+            {title}
+          </h1>
           {scopeLabel && (
             <Badge variant="outline" className="text-xs font-normal">
               Scope: {scopeLabel}

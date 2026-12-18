@@ -1,6 +1,5 @@
 import {
   computeClientSummaries,
-  extractSiteCode,
   parseThresholds,
 } from "@/server/services/aggregation";
 import { getCachedFullDataset } from "@/server/services/dataset-cache";
@@ -20,14 +19,21 @@ export async function getClientsOverview(): Promise<{
   const thresholds = parseThresholds(dataset.systemSettings);
   const clients = computeClientSummaries(dataset, thresholds);
   const operatingSystems = [...new Set(clients.map((c) => c.operatingSystem))].sort();
-  const groups = [...new Set(clients.map((c) => c.groupName))].sort();
+  const groups = [
+    ...new Set(
+      clients
+        .flatMap((c) => c.groupNames ?? [])
+        .map((g) => g.trim())
+        .filter((g) => g.length > 0 && g !== "-" && g.toLowerCase() !== "all computers")
+    ),
+  ].sort((a, b) => a.localeCompare(b));
 
   return {
     clients,
     servers: dataset.servers.map((s) => ({
       id: s.id,
       name: s.name,
-      siteCode: extractSiteCode(s.name),
+      siteCode: s.location?.trim() || "",
     })),
     groups,
     operatingSystems,
