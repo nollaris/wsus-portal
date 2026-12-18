@@ -24,9 +24,7 @@ export async function DashboardShell({ children }: { children: React.ReactNode }
       <AppSidebar dataSource={dataSource} />
       <SidebarInset>
         <AppHeader notifications={notifications} refreshedAt={refreshedAt} />
-        <div className="flex-1 min-w-0 p-4 md:p-6 max-w-[1600px] w-full mx-auto">
-          {children}
-        </div>
+        <div className="flex-1 min-w-0 p-4 md:p-6 w-full mx-auto">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );
