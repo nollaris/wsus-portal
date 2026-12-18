@@ -45,16 +45,19 @@ export async function getClientDetail(id: string): Promise<ClientDetailData | nu
 
   const updates: ClientUpdateDetail[] = dataset.computerUpdateStatuses
     .filter((st) => st.computerId === id)
-    .map((st) => {
+    .map((st): ClientUpdateDetail | null => {
       const upd = updateMap.get(st.updateId);
       if (!upd) return null;
       return {
         statusId: st.id,
         updateId: upd.id,
+        canonicalUpdateId: upd.canonicalUpdateId,
+        revisionNumber: upd.revisionNumber,
         kbNumber: upd.kbNumber,
         title: upd.title,
         classificationName: clsMap.get(upd.classificationId) ?? "Updates",
         product: upd.product,
+        architecture: upd.architecture,
         msrcSeverity: upd.msrcSeverity,
         releaseDate: upd.releaseDate,
         approvalStatus: upd.approvalStatus,

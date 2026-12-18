@@ -42,10 +42,10 @@ export async function PATCH(
     }
     return NextResponse.json({ server });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to update WSUS server" },
-      { status: 400 }
-    );
+    const message =
+      error instanceof Error ? error.message : "Failed to update WSUS server";
+    const status = message.toLowerCase().includes("already uses") ? 409 : 400;
+    return NextResponse.json({ error: message }, { status });
   }
 }
 

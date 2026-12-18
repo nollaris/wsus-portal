@@ -1,5 +1,9 @@
 import { prisma, getPgPool } from "@/server/db/prisma";
 import { DEFAULT_MONITORING_THRESHOLDS } from "@/lib/constants";
+import {
+  encryptApiKey,
+  isEncryptionKeyConfigured,
+} from "@/server/security/credential-crypto";
 
 if (typeof process.loadEnvFile === "function") {
   try {
@@ -72,6 +76,12 @@ const DEFAULT_SETTINGS: Array<{
 ];
 
 async function main(): Promise<void> {
+  const plainApiKey = process.env.API_KEY?.trim();
+  const apiKeyEncrypted =
+    plainApiKey && isEncryptionKeyConfigured()
+      ? encryptApiKey(plainApiKey, 1)
+      : undefined;
+
   const server = await prisma.wsusServer.upsert({
     where: { name: "SVPLDWSUS4WS" },
     create: {
@@ -82,6 +92,7 @@ async function main(): Promise<void> {
       useSsl: false,
       apiBaseUrl: "http://10.102.254.32:8530/wsusapi",
       apiKeyEnvRef: "API_KEY",
+      apiKeyEncrypted: apiKeyEncrypted ?? null,
       serverVersion: "10.0.20348.6016",
       description: "Primary WSUS Site Server (Paolo Hospital)",
       location: "PLD Site",
@@ -97,6 +108,7 @@ async function main(): Promise<void> {
       useSsl: false,
       apiBaseUrl: "http://10.102.254.32:8530/wsusapi",
       apiKeyEnvRef: "API_KEY",
+      ...(apiKeyEncrypted ? { apiKeyEncrypted } : {}),
       monitoringEnabled: true,
       syncIntervalMinutes: 5,
     },

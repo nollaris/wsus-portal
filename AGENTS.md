@@ -167,9 +167,9 @@ See [docs/wsus-api-reference.md](docs/wsus-api-reference.md).
 
 ## 16. Security Guidelines
 
-- **Secrets**: Never commit `.env` or hardcode `API_KEY` / `DATABASE_URL` in source files. Reference keys via `process.env` (or `apiKeyEnvRef` name on `WsusServer`).
+- **Secrets**: Never commit `.env` or hardcode `API_KEY` / `WSUS_CREDENTIAL_ENCRYPTION_KEY` / `DATABASE_URL` in source files. Per-server WSUS API keys are encrypted at rest in `WsusServer.apiKeyEncrypted` using AES-256-GCM (`server/security/credential-crypto.ts`), never returned in API responses or edit forms, and never logged.
 - **Input Validation**: Validate all incoming API payloads and query parameters with Zod (`lib/validations/schemas.ts`).
-- **SSRF / Endpoint Hygiene**: Validate `hostname`, `ipAddress`, `port`, and `apiBaseUrl` formats on server configuration endpoints.
+- **SSRF / Endpoint Hygiene**: Validate `hostname`, `ipAddress`, `port`, and `apiBaseUrl` formats via `validateWsusApiUrl()` (only `http://` / `https://`, blocking metadata IPs and embedded credentials).
 
 ## 17. Performance Guidelines
 
@@ -182,7 +182,8 @@ See [docs/wsus-api-reference.md](docs/wsus-api-reference.md).
 Defined in `.env.example`:
 - `DATABASE_URL`: PostgreSQL connection string (`postgresql://...`).
 - `WSUS_DATA_SOURCE`: `"prisma"` (production), `"auto"` (DB if reachable & seeded, else mock), or `"mock"`.
-- `API_KEY`: WSUS RESTful API key sent in `X-Api-Key` header.
+- `WSUS_CREDENTIAL_ENCRYPTION_KEY`: 64-char hex (256-bit) master key used for AES-256-GCM encryption/decryption of per-server WSUS API keys in PostgreSQL.
+- `API_KEY`: Optional legacy fallback key only for servers not yet migrated to `apiKeyEncrypted`.
 - `WSUS_SYNC_INTERVAL_MINUTES`: Sync worker cadence (default `5`).
 - `WSUS_SYNC_CONCURRENCY`: Max concurrent WSUS servers per sync cycle (default `3`).
 - `WSUS_API_TIMEOUT_MS`: Per-request HTTP timeout in ms (default `20000`).

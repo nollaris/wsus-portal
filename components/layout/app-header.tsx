@@ -270,8 +270,8 @@ export function AppHeader({
                       </p>
                       {searchResults.updates.map((u) => (
                         <Link
-                          key={u.kbNumber}
-                          href={`/updates/${encodeURIComponent(u.kbNumber)}`}
+                          key={u.canonicalUpdateId ?? u.kbNumber}
+                          href={`/updates/${encodeURIComponent(u.canonicalUpdateId ?? u.kbNumber)}`}
                           onClick={() => setSearchOpen(false)}
                           className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
                         >
@@ -280,6 +280,11 @@ export function AppHeader({
                             <span className="font-mono text-xs font-semibold shrink-0">
                               {u.kbNumber}
                             </span>
+                            {u.architecture && (
+                              <span className="rounded border px-1 font-mono text-[10px] text-muted-foreground shrink-0">
+                                {u.architecture}
+                              </span>
+                            )}
                             <span className="truncate">{u.title}</span>
                           </span>
                           <span className="text-xs text-muted-foreground shrink-0">

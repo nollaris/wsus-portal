@@ -17,20 +17,24 @@ export async function runSyncCycle(options: {
   const servers = await prisma.wsusServer.findMany({
     where: {
       monitoringEnabled: true,
+      deletedAt: null,
     },
     orderBy: { name: "asc" },
     select: {
       id: true,
       name: true,
       apiBaseUrl: true,
+      apiKeyEncrypted: true,
+      apiKeyEnvRef: true,
       hostname: true,
       ipAddress: true,
     },
   });
 
-  // Skip demo-only servers without a reachable API host unless apiBaseUrl is explicitly set
   const syncableServers = servers.filter(
-    (s) => Boolean(s.apiBaseUrl) || (!s.hostname.endsWith(".corp.local") && Boolean(s.ipAddress))
+    (s) =>
+      Boolean(s.apiBaseUrl || (!s.hostname.endsWith(".corp.local") && s.ipAddress)) &&
+      Boolean(s.apiKeyEncrypted || s.apiKeyEnvRef)
   );
 
   if (syncableServers.length === 0) {

@@ -98,6 +98,16 @@ export function UpdateDetailClient({ data }: { data: AggregatedUpdateDetailData 
     {
       accessorKey: "operatingSystem",
       header: "Operating System",
+      cell: ({ row }) => (
+        <div className="flex items-center gap-1.5">
+          <span>{row.original.operatingSystem}</span>
+          {row.original.computerArchitecture && (
+            <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0">
+              {row.original.computerArchitecture}
+            </Badge>
+          )}
+        </div>
+      ),
     },
     {
       accessorKey: "clientStatus",
@@ -362,6 +372,7 @@ export function UpdateDetailClient({ data }: { data: AggregatedUpdateDetailData 
                 <SelectItem value="pending">Pending</SelectItem>
                 <SelectItem value="failed">Failed</SelectItem>
                 <SelectItem value="not_applicable">Not Applicable</SelectItem>
+                <SelectItem value="unknown">Unknown</SelectItem>
               </SelectContent>
             </Select>
           </div>

@@ -17,6 +17,8 @@ model WsusServer {
   wsusServerGuid        String?   @unique
   apiBaseUrl            String?
   apiKeyEnvRef          String?   @default("API_KEY")
+  apiKeyEncrypted       String?
+  apiKeyVersion         Int       @default(1)
   serverVersion         String    @default("10.0.20348.2110")
   description           String    @default("")
   location              String    @default("")
@@ -26,9 +28,11 @@ model WsusServer {
   lastSyncAt            DateTime? @db.Timestamptz(3)
   lastFullCatalogSyncAt DateTime? @db.Timestamptz(3)
   lastSyncStatus        String    @default("never")
+  lastError             String?
   nextScheduledSyncAt   DateTime? @db.Timestamptz(3)
   syncIntervalHours     Int       @default(12)
   syncIntervalMinutes   Int       @default(5)
+  deletedAt             DateTime? @db.Timestamptz(3)
   createdAt             DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
 
@@ -48,6 +52,8 @@ model WsusServer {
   @@index([connectionStatus])
   @@index([monitoringEnabled])
   @@index([hostname])
+  @@index([deletedAt])
+  @@index([apiBaseUrl])
 }
 
 model ComputerGroup {
@@ -82,7 +88,7 @@ model Computer {
   operatingSystem     String
   osVersion           String    @default("")
   osBuild             String    @default("")
-  architecture        String    @default("x64")
+  architecture        String    @default("UNKNOWN")
   hardwareMake        String?
   hardwareModel       String?
   clientVersion       String?
@@ -171,7 +177,7 @@ model Update {
   title                     String
   description               String   @default("")
   product                   String   @default("Windows")
-  architecture              String   @default("x64")
+  architecture              String   @default("NOT_SPECIFIED")
   msrcSeverity              String   @default("Unspecified")
   releaseDate               DateTime @db.Timestamptz(3)
   releaseNotesUrl           String?

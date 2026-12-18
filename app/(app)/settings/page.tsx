@@ -17,6 +17,7 @@ async function SettingsContent() {
       thresholds={overview.thresholds}
       dataSource={dataSource}
       servers={overview.servers}
+      collector={overview.collector}
     />
   );
 }

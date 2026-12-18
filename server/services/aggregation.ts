@@ -307,20 +307,24 @@ export function aggregateUpdatesByKb(dataset: WsusDataset): AggregatedUpdateSumm
     else statusesByUpdateId.set(st.updateId, [st]);
   }
 
-  const updatesByKb = new Map<string, UpdateRecord[]>();
+  const updatesByCanonicalKey = new Map<string, UpdateRecord[]>();
   for (const upd of dataset.updates) {
-    const arr = updatesByKb.get(upd.kbNumber);
+    // Group strictly by canonicalUpdateId when available so distinct architectures/revisions
+    // sharing the same KB number are NEVER merged into one misleading row.
+    const key = upd.canonicalUpdateId ?? upd.kbNumber;
+    const arr = updatesByCanonicalKey.get(key);
     if (arr) arr.push(upd);
-    else updatesByKb.set(upd.kbNumber, [upd]);
+    else updatesByCanonicalKey.set(key, [upd]);
   }
 
   const aggregated: AggregatedUpdateSummary[] = [];
 
-  for (const [kbNumber, groupUpdates] of updatesByKb.entries()) {
+  for (const [, groupUpdates] of updatesByCanonicalKey.entries()) {
     // Representative metadata (prefer latest releaseDate & non-superseded)
     const primary = [...groupUpdates].sort((a, b) =>
       b.releaseDate.localeCompare(a.releaseDate)
     )[0];
+    const kbNumber = primary.kbNumber;
     const cls = clsMap.get(primary.classificationId);
 
     const approvalSet = new Set(groupUpdates.map((u) => u.approvalStatus));
@@ -445,6 +449,8 @@ export function aggregateUpdatesByKb(dataset: WsusDataset): AggregatedUpdateSumm
     else if (pendingCount > 0) overallStatus = "pending";
 
     aggregated.push({
+      canonicalUpdateId: primary.canonicalUpdateId,
+      revisionNumber: primary.revisionNumber,
       kbNumber,
       title: primary.title,
       classificationName: cls?.name ?? "Updates",
@@ -469,7 +475,11 @@ export function aggregateUpdatesByKb(dataset: WsusDataset): AggregatedUpdateSumm
     });
   }
 
-  warnOnDuplicateKeysInDev("aggregateUpdatesByKb", aggregated, (u) => u.kbNumber);
+  warnOnDuplicateKeysInDev(
+    "aggregateUpdatesByKb",
+    aggregated,
+    (u) => u.canonicalUpdateId ?? u.kbNumber
+  );
   return aggregated.sort((a, b) => b.releaseDate.localeCompare(a.releaseDate));
 }
 

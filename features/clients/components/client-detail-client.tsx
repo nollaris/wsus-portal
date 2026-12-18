@@ -42,7 +42,7 @@ export function ClientDetailClient({ data }: { data: ClientDetailData }) {
       header: ({ column }) => <SortableHeader column={column} title="KB" />,
       cell: ({ row }) => (
         <Link
-          href={`/updates/${encodeURIComponent(row.original.kbNumber)}`}
+          href={`/updates/${encodeURIComponent(row.original.canonicalUpdateId ?? row.original.kbNumber)}`}
           className="font-mono text-xs font-semibold hover:underline inline-flex items-center gap-1"
         >
           {row.original.kbNumber}
@@ -57,7 +57,7 @@ export function ClientDetailClient({ data }: { data: ClientDetailData }) {
         <div className="max-w-md space-y-0.5">
           <p className="font-medium text-sm line-clamp-1">{row.original.title}</p>
           <p className="text-xs text-muted-foreground">
-            {row.original.classificationName} · {row.original.product}
+            {row.original.classificationName} · {row.original.product} ({row.original.architecture})
           </p>
         </div>
       ),

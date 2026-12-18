@@ -30,13 +30,15 @@ export async function getAggregatedUpdatesOverview(): Promise<{
 }
 
 export async function getAggregatedUpdateDetail(
-  kbNumber: string
+  kbOrCanonicalId: string
 ): Promise<AggregatedUpdateDetailData | null> {
   const dataset = await getCachedFullDataset();
-  const normalizedKb = decodeURIComponent(kbNumber).trim().toUpperCase();
-  const summary = aggregateUpdatesByKb(dataset).find(
-    (u) => u.kbNumber.toUpperCase() === normalizedKb
-  );
+  const identifier = decodeURIComponent(kbOrCanonicalId).trim();
+  const normalizedKb = identifier.toUpperCase();
+  const allAggregated = aggregateUpdatesByKb(dataset);
+  const summary =
+    allAggregated.find((u) => u.canonicalUpdateId === identifier) ??
+    allAggregated.find((u) => u.kbNumber.toUpperCase() === normalizedKb);
   if (!summary) return null;
 
   const updateIds = new Set(
@@ -48,7 +50,7 @@ export async function getAggregatedUpdateDetail(
 
   const targets: UpdateTargetClient[] = dataset.computerUpdateStatuses
     .filter((st) => updateIds.has(st.updateId))
-    .map((st) => {
+    .map((st): UpdateTargetClient | null => {
       const comp = compMap.get(st.computerId);
       if (!comp) return null;
       const serverName = serverMap.get(comp.serverId) ?? "Unknown";
@@ -61,6 +63,7 @@ export async function getAggregatedUpdateDetail(
         computerName: comp.computerName,
         ipAddress: comp.ipAddress,
         operatingSystem: comp.operatingSystem,
+        computerArchitecture: comp.architecture,
         groupName: groupMap.get(comp.groupId) ?? "Unassigned",
         clientStatus: comp.clientStatus,
         rebootRequired: comp.rebootRequired,

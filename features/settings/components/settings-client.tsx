@@ -5,35 +5,27 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
-import { Database, RotateCcw, Save, ShieldAlert } from "lucide-react";
+import { Activity, Database, Save } from "lucide-react";
 import { toast } from "sonner";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { WsusSourcesTab } from "@/features/settings/components/wsus-sources-tab";
+import type { CollectorStatusOverview } from "@/features/settings/types";
+import { formatDateTime, formatDuration, formatRelativeTime } from "@/lib/formatters";
 import type { DataSourceInfo, MonitoringThresholds, SiteServerHealthRow } from "@/types/wsus";
 
 const settingsFormSchema = z.object({
@@ -55,24 +47,32 @@ const settingsFormSchema = z.object({
 
 type SettingsFormValues = z.infer<typeof settingsFormSchema>;
 
-const INTEGRATION_LABELS: Record<SettingsFormValues["wsusIntegrationMode"], string> = {
-  demo: "Demo Mode (Simulated WSUS Telemetry)",
-  powershell: "PowerShell UpdateServices Module",
-  "wsus-api": "Microsoft.UpdateServices.Administration (.NET API)",
-  "dotnet-service": "Dedicated .NET Collector Service",
-};
+function getCollectorTone(status: CollectorStatusOverview["collectorStatus"]) {
+  switch (status) {
+    case "active":
+      return { label: "Active", tone: "success" as const };
+    case "degraded":
+      return { label: "Degraded", tone: "danger" as const };
+    case "disabled":
+      return { label: "Disabled", tone: "neutral" as const };
+    case "idle":
+    default:
+      return { label: "Idle", tone: "info" as const };
+  }
+}
 
 export function SettingsClient({
   thresholds,
   dataSource,
   servers,
+  collector,
 }: {
   thresholds: MonitoringThresholds;
   dataSource: DataSourceInfo;
   servers: SiteServerHealthRow[];
+  collector: CollectorStatusOverview;
 }) {
   const router = useRouter();
-  const [resetting, setResetting] = React.useState(false);
 
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsFormSchema),
@@ -94,27 +94,13 @@ export function SettingsClient({
     router.refresh();
   }
 
-  async function handleResetDemo() {
-    setResetting(true);
-    try {
-      const res = await fetch("/api/settings/reset", { method: "POST" });
-      const data = (await res.json()) as { message?: string; error?: string };
-      if (!res.ok) {
-        toast.error(data.error ?? "Failed to reset demo dataset");
-        return;
-      }
-      toast.success(data.message ?? "Demo dataset restored");
-      router.refresh();
-    } finally {
-      setResetting(false);
-    }
-  }
+  const collectorBadge = getCollectorTone(collector.collectorStatus);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Settings"
-        description="Manage WSUS data sources, monitoring SLA thresholds, refresh intervals, database connectivity, and demo mode."
+        description="Manage WSUS server connections, monitoring SLA thresholds, refresh intervals, database connectivity, and background data collection."
       />
 
       <Tabs defaultValue="sources" className="space-y-4">
@@ -123,7 +109,7 @@ export function SettingsClient({
           <TabsTrigger value="general">Database &amp; Refresh</TabsTrigger>
           <TabsTrigger value="compliance">Monitoring Thresholds</TabsTrigger>
           <TabsTrigger value="notifications">Alerts</TabsTrigger>
-          <TabsTrigger value="integration">Collector &amp; Demo Mode</TabsTrigger>
+          <TabsTrigger value="collector">Collector</TabsTrigger>
         </TabsList>
 
         <TabsContent value="sources">
@@ -139,8 +125,8 @@ export function SettingsClient({
                   PostgreSQL Adapter &amp; Repository Status
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Data access runs through Prisma PostgreSQL Adapter with automatic Demo Mock
-                  fallback
+                  Inspect the active PostgreSQL Prisma adapter state and configured runtime data
+                  source mode.
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-4 sm:grid-cols-3 text-sm">
@@ -150,7 +136,7 @@ export function SettingsClient({
                     label={
                       dataSource.active === "prisma"
                         ? "PostgreSQL (PrismaPg)"
-                        : "Demo Mock Repository"
+                        : "Fallback Repository"
                     }
                     tone={dataSource.active === "prisma" ? "success" : "info"}
                   />
@@ -162,7 +148,7 @@ export function SettingsClient({
                 <div className="rounded-md border p-3 space-y-1">
                   <p className="text-xs text-muted-foreground">Database Health</p>
                   <StatusBadge
-                    label={dataSource.databaseConnected ? "Connected" : "Mock Fallback Active"}
+                    label={dataSource.databaseConnected ? "Connected" : "Unavailable"}
                     tone={dataSource.databaseConnected ? "success" : "warning"}
                   />
                 </div>
@@ -175,6 +161,10 @@ export function SettingsClient({
             <Card className="shadow-none">
               <CardHeader>
                 <CardTitle className="text-sm font-semibold">Refresh &amp; Sync Cadence</CardTitle>
+                <CardDescription className="text-xs">
+                  Configure dashboard auto-refresh polling and default upstream WSUS catalog
+                  synchronization cadence.
+                </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
@@ -246,6 +236,10 @@ export function SettingsClient({
             <Card className="shadow-none">
               <CardHeader>
                 <CardTitle className="text-sm font-semibold">Endpoint Reporting Timeouts</CardTitle>
+                <CardDescription className="text-xs">
+                  Define inactivity thresholds used to classify endpoints as Not Reporting or Stale
+                  during WSUS telemetry ingestion.
+                </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
@@ -361,105 +355,126 @@ export function SettingsClient({
           </form>
         </TabsContent>
 
-        <TabsContent value="integration" className="space-y-4">
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <Card className="shadow-none">
-              <CardHeader>
-                <CardTitle className="text-sm font-semibold">
-                  External WSUS Collector Protocol
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Select how external WSUS servers ingest data into PostgreSQL (`WsusExternalProvider`)
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Controller
-                  control={form.control}
-                  name="wsusIntegrationMode"
-                  render={({ field }) => (
-                    <div className="space-y-1.5">
-                      <Label className="text-xs">Collector Protocol</Label>
-                      <Select
-                        value={field.value}
-                        onValueChange={(v) => {
-                          if (v !== null) {
-                            field.onChange(v as SettingsFormValues["wsusIntegrationMode"]);
-                          }
-                        }}
-                      >
-                        <SelectTrigger className="w-full sm:w-96">
-                          <SelectValue>{INTEGRATION_LABELS[field.value]}</SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {Object.entries(INTEGRATION_LABELS).map(([key, label]) => (
-                            <SelectItem key={key} value={key}>
-                              {label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-                />
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="set-endpoint">Collector Service URL</Label>
-                  <Input
-                    id="set-endpoint"
-                    placeholder="https://wsus-collector.corp.local:8443/api/v1"
-                    {...form.register("wsusServiceEndpoint")}
-                  />
-                </div>
-
-                <div className="flex justify-end">
-                  <Button type="submit" disabled={form.formState.isSubmitting}>
-                    <Save className="size-3.5" />
-                    Save Collector Config
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </form>
-
-          <Card className="shadow-none border-amber-500/30">
+        <TabsContent value="collector" className="space-y-4">
+          <Card className="shadow-none">
             <CardHeader>
               <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <ShieldAlert className="size-4 text-amber-500" />
-                Demo Dataset Reset
+                <Activity className="size-4 text-muted-foreground" />
+                Background Data Collector
               </CardTitle>
               <CardDescription className="text-xs">
-                Restores the 5 WSUS servers, 160 endpoints, and 75 unique KBs back to the calibrated
-                enterprise baseline.
+                Monitor and manage background data collection from registered WSUS servers.
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <AlertDialog>
-                <AlertDialogTrigger
-                  render={<Button type="button" variant="destructive" size="sm" />}
-                >
-                  <RotateCcw className="size-3.5" />
-                  Reset Demo Dataset
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Restore Demo Baseline?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      All edits made to WSUS data sources or settings will be replaced with the
-                      initial calibrated 5-server dataset.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                      variant="destructive"
-                      disabled={resetting}
-                      onClick={handleResetDemo}
-                    >
-                      {resetting ? "Restoring..." : "Restore Baseline"}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+            <CardContent className="grid gap-4 sm:grid-cols-3 text-sm">
+              <div className="rounded-md border p-3 space-y-1">
+                <p className="text-xs text-muted-foreground">Collector Status</p>
+                <StatusBadge label={collectorBadge.label} tone={collectorBadge.tone} />
+              </div>
+              <div className="rounded-md border p-3 space-y-1">
+                <p className="text-xs text-muted-foreground">Worker Architecture</p>
+                <p className="font-mono text-xs font-semibold">
+                  {collector.workerMode === "standalone-worker"
+                    ? "Standalone Worker (Advisory Lock)"
+                    : "Fallback"}
+                </p>
+              </div>
+              <div className="rounded-md border p-3 space-y-1">
+                <p className="text-xs text-muted-foreground">Sync Interval</p>
+                <p className="font-semibold text-xs">
+                  Every {collector.syncIntervalMinutes} minutes ({collector.activeServersCount} enabled)
+                </p>
+              </div>
+              <div className="rounded-md border p-3 space-y-1">
+                <p className="text-xs text-muted-foreground">Last Run</p>
+                <p className="text-xs font-medium">{formatRelativeTime(collector.lastRunAt)}</p>
+              </div>
+              <div className="rounded-md border p-3 space-y-1">
+                <p className="text-xs text-muted-foreground">Next Scheduled Run</p>
+                <p className="text-xs font-medium">{formatRelativeTime(collector.nextRunAt)}</p>
+              </div>
+              <div className="rounded-md border p-3 space-y-1">
+                <p className="text-xs text-muted-foreground">Jobs (Last 24h)</p>
+                <p className="text-xs font-medium tabular-nums">
+                  <span className="text-emerald-600 dark:text-emerald-400">
+                    {collector.successfulJobs} succeeded
+                  </span>
+                  {" · "}
+                  <span className="text-rose-600 dark:text-rose-400">
+                    {collector.failedJobs} failed
+                  </span>
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-none">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold">Recent Collector Runs</CardTitle>
+              <CardDescription className="text-xs">
+                Latest background and manual synchronization executions reading dynamic server
+                configurations from PostgreSQL.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-0 pb-0">
+              <div className="overflow-x-auto border-t">
+                <Table>
+                  <TableHeader className="bg-muted/40">
+                    <TableRow>
+                      <TableHead className="px-3 text-xs">WSUS Server</TableHead>
+                      <TableHead className="px-3 text-xs">Mode</TableHead>
+                      <TableHead className="px-3 text-xs">Status</TableHead>
+                      <TableHead className="px-3 text-xs">Started</TableHead>
+                      <TableHead className="px-3 text-xs text-right">Duration</TableHead>
+                      <TableHead className="px-3 text-xs text-right">Updates / Statuses</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {collector.recentRuns.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="py-8 text-center text-xs text-muted-foreground">
+                          No collector runs recorded yet. Start the worker with{" "}
+                          <span className="font-mono">pnpm worker:sync</span>.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      collector.recentRuns.map((run) => (
+                        <TableRow key={run.id}>
+                          <TableCell className="px-3 py-2 text-xs font-medium">
+                            {run.serverName}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 text-xs capitalize">
+                            {run.syncMode}
+                          </TableCell>
+                          <TableCell className="px-3 py-2">
+                            <StatusBadge
+                              label={run.status}
+                              tone={
+                                run.status === "succeeded"
+                                  ? "success"
+                                  : run.status === "partial"
+                                    ? "warning"
+                                    : run.status === "running"
+                                      ? "info"
+                                      : "danger"
+                              }
+                            />
+                          </TableCell>
+                          <TableCell className="px-3 py-2 text-xs text-muted-foreground whitespace-nowrap">
+                            {formatDateTime(run.startedAt)}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 text-right tabular-nums text-xs">
+                            {formatDuration(Math.round(run.durationMs / 1000))}
+                          </TableCell>
+                          <TableCell className="px-3 py-2 text-right tabular-nums text-xs">
+                            {run.updatesSynced} / {run.statusesSynced}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

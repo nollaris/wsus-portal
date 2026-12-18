@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
+  KeyRound,
   Lock,
   LockOpen,
   Pencil,
@@ -27,6 +28,13 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { DataTable, SortableHeader } from "@/components/shared/data-table";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -44,15 +52,30 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
   const [editingServer, setEditingServer] = React.useState<SiteServerHealthRow | null>(null);
   const [deletingServer, setDeletingServer] = React.useState<SiteServerHealthRow | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = React.useState<string>("all");
+
+  const filteredServers = React.useMemo(() => {
+    if (statusFilter === "all") return servers;
+    if (statusFilter === "enabled") return servers.filter((s) => s.monitoringEnabled);
+    if (statusFilter === "disabled") return servers.filter((s) => !s.monitoringEnabled);
+    return servers.filter((s) => s.connectionStatus === statusFilter);
+  }, [servers, statusFilter]);
 
   async function handleTestConnection(srv: SiteServerHealthRow) {
     setBusyId(srv.id);
     try {
       const res = await fetch(`/api/servers/${srv.id}/test`, { method: "POST" });
-      const data = (await res.json()) as { success?: boolean; message?: string };
-      if (data.success) toast.success(data.message ?? `Connected to ${srv.name}`);
-      else toast.error(data.message ?? `Connection failed for ${srv.name}`);
+      const data = (await res.json()) as { success?: boolean; message?: string; error?: string };
+      if (!res.ok) {
+        toast.error(data.error ?? `Connection test failed for ${srv.name}`);
+      } else if (data.success) {
+        toast.success(data.message ?? `Connected to ${srv.name}`);
+      } else {
+        toast.error(data.message ?? `Connection failed for ${srv.name}`);
+      }
       router.refresh();
+    } catch {
+      toast.error(`Unable to reach portal API for ${srv.name}`);
     } finally {
       setBusyId(null);
     }
@@ -68,6 +91,8 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
       }
       toast.success(`Synchronization completed on ${srv.name}`);
       router.refresh();
+    } catch {
+      toast.error(`Sync request failed for ${srv.name}`);
     } finally {
       setBusyId(null);
     }
@@ -76,16 +101,16 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
   async function handleToggleMonitoring(srv: SiteServerHealthRow, nextVal: boolean) {
     setBusyId(srv.id);
     try {
-      const res = await fetch(`/api/servers/${srv.id}`, {
+      const res = await fetch(`/api/servers/${srv.id}/toggle`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ monitoringEnabled: nextVal }),
+        body: JSON.stringify({ enabled: nextVal }),
       });
       if (!res.ok) {
-        toast.error(`Unable to update monitoring state for ${srv.name}`);
+        toast.error(`Unable to update status for ${srv.name}`);
         return;
       }
-      toast.success(`${srv.name} monitoring ${nextVal ? "enabled" : "disabled"}`);
+      toast.success(`${srv.name} ${nextVal ? "enabled" : "disabled"}`);
       router.refresh();
     } finally {
       setBusyId(null);
@@ -98,10 +123,10 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
     try {
       const res = await fetch(`/api/servers/${deletingServer.id}`, { method: "DELETE" });
       if (!res.ok) {
-        toast.error(`Failed to delete ${deletingServer.name}`);
+        toast.error(`Failed to deactivate ${deletingServer.name}`);
         return;
       }
-      toast.success(`Removed ${deletingServer.name}`);
+      toast.success(`Deactivated ${deletingServer.name} (historical data preserved)`);
       setDeletingServer(null);
       router.refresh();
     } finally {
@@ -112,7 +137,7 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
   const columns: ColumnDef<SiteServerHealthRow>[] = [
     {
       accessorKey: "name",
-      header: ({ column }) => <SortableHeader column={column} title="WSUS Server" />,
+      header: ({ column }) => <SortableHeader column={column} title="Server Name" />,
       cell: ({ row }) => {
         const srv = row.original;
         return (
@@ -131,7 +156,7 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
     },
     {
       accessorKey: "hostname",
-      header: "Endpoint",
+      header: ({ column }) => <SortableHeader column={column} title="Hostname" />,
       cell: ({ row }) => {
         const srv = row.original;
         return (
@@ -152,20 +177,81 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
       },
     },
     {
-      accessorKey: "connectionStatus",
-      header: "Status",
+      accessorKey: "apiBaseUrl",
+      header: "API URL",
       cell: ({ row }) => {
-        const meta = getConnectionStatusMeta(row.original.connectionStatus);
-        return <StatusBadge label={meta.label} tone={meta.tone} />;
+        const srv = row.original;
+        const displayUrl =
+          srv.apiBaseUrl ??
+          `${srv.useSsl ? "https" : "http"}://${srv.ipAddress || srv.hostname}:${srv.port}/wsusapi`;
+        return (
+          <span className="font-mono text-xs text-muted-foreground break-all max-w-56 block">
+            {displayUrl}
+          </span>
+        );
       },
     },
     {
-      accessorKey: "lastSyncStatus",
-      header: "Last Sync",
+      id: "apiKeyConfigured",
+      header: "API Key",
+      cell: ({ row }) => {
+        const configured = Boolean(row.original.apiKeyConfigured || row.original.apiKeyEnvRef);
+        return (
+          <Badge
+            variant={configured ? "secondary" : "outline"}
+            className={
+              configured
+                ? "text-[11px] gap-1 text-emerald-700 dark:text-emerald-400"
+                : "text-[11px] gap-1 text-amber-600 dark:text-amber-400"
+            }
+          >
+            <KeyRound className="size-3" />
+            {row.original.apiKeyConfigured
+              ? "Configured"
+              : row.original.apiKeyEnvRef
+                ? "Env Fallback"
+                : "Not Configured"}
+          </Badge>
+        );
+      },
+    },
+    {
+      accessorKey: "connectionStatus",
+      header: ({ column }) => <SortableHeader column={column} title="Status" />,
+      cell: ({ row }) => {
+        const srv = row.original;
+        const meta = getConnectionStatusMeta(srv.connectionStatus);
+        return (
+          <div className="space-y-0.5 max-w-44">
+            <StatusBadge label={meta.label} tone={meta.tone} />
+            {srv.lastError && (
+              <p
+                className="text-[11px] text-destructive truncate"
+                title={srv.lastError}
+              >
+                {srv.lastError}
+              </p>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "lastConnectedAt",
+      header: ({ column }) => <SortableHeader column={column} title="Last Connected" />,
+      cell: ({ row }) => (
+        <span className="text-xs text-muted-foreground whitespace-nowrap">
+          {formatRelativeTime(row.original.lastConnectedAt)}
+        </span>
+      ),
+    },
+    {
+      accessorKey: "lastSyncAt",
+      header: ({ column }) => <SortableHeader column={column} title="Last Sync" />,
       cell: ({ row }) => {
         const meta = getSyncStatusMeta(row.original.lastSyncStatus);
         return (
-          <div className="space-y-0.5">
+          <div className="space-y-0.5 whitespace-nowrap">
             <StatusBadge label={meta.label} tone={meta.tone} showDot={false} />
             <p className="text-[11px] text-muted-foreground">
               {formatRelativeTime(row.original.lastSyncAt)}
@@ -211,7 +297,7 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
               type="button"
               variant="ghost"
               size="icon-sm"
-              disabled={isBusy}
+              disabled={isBusy || !srv.monitoringEnabled}
               onClick={() => handleTriggerSync(srv)}
               title="Run Manual Sync"
             >
@@ -226,7 +312,7 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
                 setEditingServer(srv);
                 setFormOpen(true);
               }}
-              title="Edit Data Source"
+              title="Edit Server"
             >
               <Pencil className="size-3.5" />
             </Button>
@@ -236,7 +322,7 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
               size="icon-sm"
               disabled={isBusy}
               onClick={() => setDeletingServer(srv)}
-              title="Remove Data Source"
+              title="Deactivate Server"
               className="text-destructive hover:text-destructive"
             >
               <Trash2 className="size-3.5" />
@@ -252,10 +338,10 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
       <Card className="shadow-none">
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between pb-3">
           <div>
-            <CardTitle className="text-sm font-semibold">WSUS Data Sources</CardTitle>
+            <CardTitle className="text-sm font-semibold">WSUS Server Connections</CardTitle>
             <CardDescription className="text-xs">
-              Configure upstream and downstream WSUS servers feeding telemetry into the central
-              monitoring platform
+              Manage WSUS server endpoints and API credentials. Configure, test, and monitor
+              connections for all registered WSUS servers.
             </CardDescription>
           </div>
           <Button
@@ -267,16 +353,47 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
             }}
           >
             <Plus className="size-4" />
-            Add WSUS Source
+            Add WSUS Server
           </Button>
         </CardHeader>
         <CardContent>
           <DataTable
             columns={columns}
-            data={servers}
+            data={filteredServers}
             getRowId={(row) => row.id}
-            hidePagination
-            searchPlaceholder="Filter configured WSUS sources..."
+            initialPageSize={10}
+            searchPlaceholder="Search server name, hostname, IP, or API URL..."
+            emptyTitle="No WSUS servers registered"
+            emptyDescription="Add a WSUS server endpoint and API key to start central monitoring."
+            toolbar={
+              <Select
+                value={statusFilter}
+                onValueChange={(v) => v !== null && setStatusFilter(v)}
+              >
+                <SelectTrigger size="sm" className="w-40">
+                  <SelectValue>
+                    {statusFilter === "all"
+                      ? "All Connections"
+                      : statusFilter === "enabled"
+                        ? "Enabled Only"
+                        : statusFilter === "disabled"
+                          ? "Disabled Only"
+                          : getConnectionStatusMeta(
+                              statusFilter as SiteServerHealthRow["connectionStatus"]
+                            ).label}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Connections</SelectItem>
+                  <SelectItem value="enabled">Enabled Only</SelectItem>
+                  <SelectItem value="disabled">Disabled Only</SelectItem>
+                  <SelectItem value="connected">Connected</SelectItem>
+                  <SelectItem value="auth_failed">Auth Failed</SelectItem>
+                  <SelectItem value="timeout">Timeout</SelectItem>
+                  <SelectItem value="server_unavailable">Server Unavailable</SelectItem>
+                </SelectContent>
+              </Select>
+            }
           />
         </CardContent>
       </Card>
@@ -296,10 +413,11 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove WSUS Source {deletingServer?.name}?</AlertDialogTitle>
+            <AlertDialogTitle>Deactivate WSUS Server {deletingServer?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This disconnects {deletingServer?.name} ({deletingServer?.hostname}) and removes its
-              ingested client and update telemetry from central monitoring.
+              This disables synchronization for {deletingServer?.name} ({deletingServer?.hostname})
+              and removes it from active server lists while preserving all historical computers,
+              updates, and compliance snapshots.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -309,7 +427,7 @@ export function WsusSourcesTab({ servers }: { servers: SiteServerHealthRow[] }) 
               onClick={handleConfirmDelete}
               disabled={busyId === deletingServer?.id}
             >
-              Remove Source
+              Deactivate Server
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

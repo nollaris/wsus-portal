@@ -8,7 +8,17 @@ export interface DataSourceInfo {
   message: string;
 }
 
-export type ConnectionStatus = "connected" | "degraded" | "disconnected" | "unknown";
+export type ConnectionStatus =
+  | "connected"
+  | "degraded"
+  | "disconnected"
+  | "auth_failed"
+  | "timeout"
+  | "server_unavailable"
+  | "invalid_response"
+  | "unknown_error"
+  | "disabled"
+  | "unknown";
 
 export type ClientStatus =
   | "reporting"
@@ -33,7 +43,8 @@ export type InstallationStatus =
   | "failed"
   | "not_applicable"
   | "pending"
-  | "installed_pending_reboot";
+  | "installed_pending_reboot"
+  | "unknown";
 
 export type SyncStatus = "succeeded" | "warning" | "failed" | "running";
 export type ServerSyncState = SyncStatus | "never";
@@ -71,6 +82,8 @@ export interface WsusServerRecord {
   wsusServerGuid?: string | null;
   apiBaseUrl?: string | null;
   apiKeyEnvRef?: string | null;
+  apiKeyConfigured?: boolean;
+  apiKeyVersion?: number;
   serverVersion: string;
   description: string;
   location: string;
@@ -80,9 +93,11 @@ export interface WsusServerRecord {
   lastSyncAt: string | null;
   lastFullCatalogSyncAt?: string | null;
   lastSyncStatus: ServerSyncState;
+  lastError?: string | null;
   nextScheduledSyncAt: string | null;
   syncIntervalHours: number;
   syncIntervalMinutes?: number;
+  deletedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -124,6 +139,8 @@ export interface UpdateClassificationRecord {
 
 export interface UpdateRecord {
   id: string;
+  canonicalUpdateId?: string;
+  revisionNumber?: number;
   serverId: string;
   classificationId: string;
   externalUpdateId: string;
@@ -274,10 +291,13 @@ export interface ClientSummary extends ComputerRecord {
 export interface ClientUpdateDetail {
   statusId: string;
   updateId: string;
+  canonicalUpdateId?: string;
+  revisionNumber?: number;
   kbNumber: string;
   title: string;
   classificationName: string;
   product: string;
+  architecture: string;
   msrcSeverity: MsrcSeverity;
   releaseDate: string;
   approvalStatus: ApprovalStatus;
@@ -312,6 +332,8 @@ export interface PerServerUpdateRollout {
 }
 
 export interface AggregatedUpdateSummary {
+  canonicalUpdateId?: string;
+  revisionNumber?: number;
   kbNumber: string;
   title: string;
   classificationName: string;
@@ -331,7 +353,7 @@ export interface AggregatedUpdateSummary {
   failedCount: number;
   notApplicableCount: number;
   deploymentRate: number;
-  overallStatus: "installed" | "needed" | "failed" | "pending" | "not_applicable";
+  overallStatus: "installed" | "needed" | "failed" | "pending" | "not_applicable" | "unknown";
   perServer: PerServerUpdateRollout[];
 }
 
@@ -344,6 +366,7 @@ export interface UpdateTargetClient {
   computerName: string;
   ipAddress: string;
   operatingSystem: string;
+  computerArchitecture?: string;
   groupName: string;
   clientStatus: ClientStatus;
   rebootRequired: boolean;
@@ -478,8 +501,10 @@ export interface GlobalSearchResult {
     serverName: string;
   }>;
   updates: Array<{
+    canonicalUpdateId?: string;
     kbNumber: string;
     title: string;
+    architecture?: string;
     classificationName: string;
     serversCount: number;
   }>;
@@ -534,6 +559,8 @@ export interface CreateWsusServerInput {
   useSsl: boolean;
   apiBaseUrl?: string | null;
   apiKeyEnvRef?: string | null;
+  apiKey?: string | null;
+  clearApiKey?: boolean;
   serverVersion: string;
   description: string;
   location: string;

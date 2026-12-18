@@ -65,6 +65,18 @@ export function getConnectionStatusMeta(status: ConnectionStatus): {
       return { label: "Degraded", tone: "warning" };
     case "disconnected":
       return { label: "Disconnected", tone: "danger" };
+    case "auth_failed":
+      return { label: "Authentication Failed", tone: "danger" };
+    case "timeout":
+      return { label: "Connection Timeout", tone: "warning" };
+    case "server_unavailable":
+      return { label: "Server Unavailable", tone: "danger" };
+    case "invalid_response":
+      return { label: "Invalid API Response", tone: "danger" };
+    case "unknown_error":
+      return { label: "Unknown Error", tone: "danger" };
+    case "disabled":
+      return { label: "Disabled", tone: "neutral" };
     case "unknown":
     default:
       return { label: "Unknown", tone: "neutral" };
@@ -154,6 +166,8 @@ export function getInstallationStatusMeta(status: InstallationStatus): {
       return { label: "Needed", tone: "warning" };
     case "failed":
       return { label: "Failed", tone: "danger" };
+    case "unknown":
+      return { label: "Unknown", tone: "neutral" };
     case "not_applicable":
     default:
       return { label: "Not Applicable", tone: "neutral" };

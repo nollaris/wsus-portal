@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { detectUpdateArchitecture } from "@/server/services/architecture";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -167,11 +168,7 @@ export function computeComputerStatusHash(fields: {
 }
 
 export function inferArchitectureFromTitle(title: string): string {
-  const lower = title.toLowerCase();
-  if (lower.includes("arm64")) return "ARM64";
-  if (lower.includes("x86") || lower.includes("32-bit")) return "x86";
-  if (lower.includes("x64") || lower.includes("64-bit") || lower.includes("amd64")) return "x64";
-  return "x64";
+  return detectUpdateArchitecture({ title });
 }
 
 export function inferProductFromTitle(

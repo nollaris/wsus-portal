@@ -16,7 +16,8 @@ Copy `.env.example` to `.env` and configure:
 ```env
 DATABASE_URL="postgresql://wsus_user:<password>@localhost:5432/wsus_db"
 WSUS_DATA_SOURCE="prisma"
-API_KEY="<wsus-restful-api-key>"
+WSUS_CREDENTIAL_ENCRYPTION_KEY="<64-char-hex-master-key>"
+API_KEY="<optional-legacy-fallback-key>"
 
 WSUS_SYNC_INTERVAL_MINUTES="5"
 WSUS_SYNC_CONCURRENCY="3"
@@ -24,7 +25,7 @@ WSUS_API_TIMEOUT_MS="20000"
 WSUS_FULL_CATALOG_INTERVAL_HOURS="6"
 ```
 
-> **Security Note:** Never commit `.env`. When onboarding multiple WSUS servers with distinct API keys, set `WsusServer.apiKeyEnvRef` to the corresponding environment variable name (default `"API_KEY"`).
+> **Security Note:** Never commit `.env` or store `WSUS_CREDENTIAL_ENCRYPTION_KEY` in the database. Each WSUS server's API key is encrypted with AES-256-GCM (`v<ver>:<iv>:<tag>:<ciphertext>`) in `WsusServer.apiKeyEncrypted` and managed dynamically from **Settings → WSUS Data Sources**.
 
 ---
 
@@ -36,9 +37,11 @@ WSUS_FULL_CATALOG_INTERVAL_HOURS="6"
    pnpm prisma migrate deploy
    pnpm db:generate
    ```
-3. Register the primary WSUS server (`SVPLDWSUS4WS`) and default monitoring settings:
+3. Register the primary WSUS server (`SVPLDWSUS4WS`) and encrypt its API credential into PostgreSQL:
    ```bash
    pnpm db:seed:server
+   # Or to encrypt credentials for existing servers migrated from .env:
+   pnpm db:migrate:credentials
    ```
    *(For local development/demo without real WSUS servers, run `pnpm db:seed` instead.)*
 
@@ -71,10 +74,12 @@ pnpm worker:sync:once
 
 ## 5. Adding Additional WSUS Servers
 
-New WSUS servers can be added via the UI (**Settings → WSUS Data Sources → Add Server**), `POST /api/servers`, or SQL/Prisma insert into `WsusServer` with:
-- `apiBaseUrl`: e.g. `http://10.102.x.x:8530/wsusapi`
-- `apiKeyEnvRef`: environment variable holding that server's `X-Api-Key`
+New WSUS servers can be added and rotated dynamically without restarting the app or editing `.env` via **Settings → WSUS Data Sources → Add WSUS Server** (or `POST /api/servers`):
+- `apiBaseUrl`: e.g. `http://10.102.x.x:8530/wsusapi` (validated for SSRF hygiene)
+- `apiKey`: encrypted at rest with AES-256-GCM before persisting to `WsusServer.apiKeyEncrypted`
 - `monitoringEnabled = true`, `syncIntervalMinutes = 5`
+
+Deactivating a server performs a soft delete (`deletedAt` timestamp) so all historical computers, updates, and snapshots remain intact.
 
 No schema changes or code deployments are required to add servers; identical Microsoft patches across servers are automatically linked to the same canonical `Update` row.
 

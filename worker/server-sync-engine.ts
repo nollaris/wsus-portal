@@ -1,20 +1,24 @@
 import { prisma } from "@/server/db/prisma";
 import {
-  buildWsusApiBaseUrl,
-  WsusApiClient,
-} from "@/server/wsus-client/client";
+  classifyWsusConnectionError,
+  createWsusClientForServer,
+} from "@/server/wsus-client/factory";
 import type {
   WsusComputerSummary,
   WsusUpdateDetail,
   WsusUpdateSummary,
 } from "@/server/wsus-client/types";
 import {
+  detectUpdateArchitecture,
+  mapWsusInstallationState,
+  normalizeComputerArchitecture,
+} from "@/server/services/architecture";
+import {
   computeCanonicalUpdateIdentity,
   computeComputerStatusHash,
   computeServerUpdateContentHash,
   computeUpdateMetadataHash,
   extractPrimaryKbNumber,
-  inferArchitectureFromTitle,
   inferProductFromTitle,
   normalizeKbArticles,
   slugifyClassification,
@@ -68,25 +72,6 @@ async function mapWithConcurrency<T, R>(
   );
   await Promise.all(workers);
   return results;
-}
-
-function mapInstallationState(raw?: string | null): string {
-  switch ((raw ?? "").trim()) {
-    case "Installed":
-      return "installed";
-    case "InstalledPendingReboot":
-      return "installed_pending_reboot";
-    case "NotInstalled":
-      return "needed";
-    case "Downloaded":
-      return "pending";
-    case "Failed":
-      return "failed";
-    case "NotApplicable":
-    case "Unknown":
-    default:
-      return "not_applicable";
-  }
 }
 
 function deriveClientStatus(
@@ -145,10 +130,10 @@ export async function syncSingleServer(
   const requestedMode = options.mode ?? "incremental";
 
   const server = await prisma.wsusServer.findUnique({ where: { id: serverId } });
-  if (!server) {
+  if (!server || server.deletedAt) {
     return {
       serverId,
-      serverName: "Unknown",
+      serverName: server?.name ?? "Unknown",
       status: "failed",
       syncMode: requestedMode,
       durationMs: 0,
@@ -156,7 +141,22 @@ export async function syncSingleServer(
       updatesSynced: 0,
       statusesSynced: 0,
       snapshotsCreated: 0,
-      errorMessage: "WSUS server not found",
+      errorMessage: server?.deletedAt ? "WSUS server is deactivated" : "WSUS server not found",
+    };
+  }
+
+  if (!server.monitoringEnabled) {
+    return {
+      serverId: server.id,
+      serverName: server.name,
+      status: "skipped",
+      syncMode: requestedMode,
+      durationMs: 0,
+      computersSynced: 0,
+      updatesSynced: 0,
+      statusesSynced: 0,
+      snapshotsCreated: 0,
+      errorMessage: "WSUS server monitoring is disabled",
     };
   }
 
@@ -185,11 +185,18 @@ export async function syncSingleServer(
       },
     });
 
-    const apiKeyEnvName = server.apiKeyEnvRef || "API_KEY";
-    const apiKey = process.env[apiKeyEnvName] ?? process.env.API_KEY ?? "";
-    if (!apiKey) {
-      const msg = `Missing API key in environment variable ${apiKeyEnvName}`;
-      await finalizeFailedSync(server.id, syncRun.id, startedAt, msg);
+    let client;
+    try {
+      client = createWsusClientForServer(server).client;
+    } catch (credErr) {
+      const classified = classifyWsusConnectionError(credErr);
+      await finalizeFailedSync(
+        server.id,
+        syncRun.id,
+        startedAt,
+        classified.message,
+        classified.status
+      );
       return {
         serverId: server.id,
         serverName: server.name,
@@ -201,12 +208,10 @@ export async function syncSingleServer(
         updatesSynced: 0,
         statusesSynced: 0,
         snapshotsCreated: 0,
-        errorMessage: msg,
+        errorMessage: classified.message,
       };
     }
 
-    const baseUrl = buildWsusApiBaseUrl(server);
-    const client = new WsusApiClient({ baseUrl, apiKey });
     const warnings: string[] = [];
     let computersSynced = 0;
     let updatesSynced = 0;
@@ -352,7 +357,37 @@ export async function syncSingleServer(
       const seenComputerIds = new Set<string>();
       const computerIdByWsusId = new Map<string, string>();
       const nowMs = Date.now();
-      let detailEnrichRemaining = 25;
+
+      // Pre-fetch detail (osArchitecture & clientVersion) with bounded concurrency for computers missing metadata
+      const detailByWsusCompId = new Map<string, { osArchitecture?: string | null; clientVersion?: string | null }>();
+      const computersNeedingDetail = apiComputers.filter((c) => {
+        const wsusCompId = (c.id ?? "").trim();
+        const fqdn = (c.fullDomainName ?? "").trim();
+        if (!wsusCompId || !fqdn) return false;
+        const shortName = fqdn.split(".")[0].toUpperCase();
+        const existing =
+          compByWsusId.get(wsusCompId) ?? compByName.get(shortName.toLowerCase());
+        return (
+          !existing ||
+          !existing.clientVersion ||
+          !existing.architecture ||
+          existing.architecture === "UNKNOWN"
+        );
+      });
+
+      await mapWithConcurrency(computersNeedingDetail, 5, async (c) => {
+        const wsusCompId = (c.id ?? "").trim();
+        if (!wsusCompId) return;
+        try {
+          const detail = await client.getComputerDetail(wsusCompId);
+          detailByWsusCompId.set(wsusCompId, {
+            osArchitecture: detail.osArchitecture,
+            clientVersion: detail.clientVersion,
+          });
+        } catch {
+          // Non-fatal: computer stays UNKNOWN if WSUS API detail lookup fails
+        }
+      });
 
       for (const c of apiComputers) {
         const wsusCompId = (c.id ?? "").trim();
@@ -383,25 +418,14 @@ export async function syncSingleServer(
         const operatingSystem = (c.osDescription ?? "Windows").trim() || "Windows";
         const ipAddress = (c.ipAddress ?? "0.0.0.0").trim() || "0.0.0.0";
 
-        let architecture = existing?.architecture ?? "x64";
-        let clientVersion = existing?.clientVersion ?? null;
-
-        if ((!existing || !existing.clientVersion) && detailEnrichRemaining > 0) {
-          detailEnrichRemaining--;
-          try {
-            const detail = await client.getComputerDetail(wsusCompId);
-            if (detail.osArchitecture) {
-              architecture = detail.osArchitecture.toUpperCase() === "AMD64"
-                ? "x64"
-                : detail.osArchitecture;
-            }
-            if (detail.clientVersion) {
-              clientVersion = detail.clientVersion;
-            }
-          } catch {
-            // Non-fatal: continue without optional detail enrichment
-          }
-        }
+        const fetchedDetail = detailByWsusCompId.get(wsusCompId);
+        const architecture = fetchedDetail?.osArchitecture
+          ? normalizeComputerArchitecture(fetchedDetail.osArchitecture)
+          : existing?.architecture
+            ? normalizeComputerArchitecture(existing.architecture)
+            : "UNKNOWN";
+        const clientVersion =
+          fetchedDetail?.clientVersion ?? existing?.clientVersion ?? null;
 
         const newStatusHash = computeComputerStatusHash({
           clientStatus,
@@ -663,6 +687,12 @@ export async function syncSingleServer(
           kbNumbers: kbArticles,
         });
 
+        const detectedArchitecture = detectUpdateArchitecture({
+          title,
+          fileNames: detail?.files?.map((f) => f.fileName),
+          productTitles: detail?.productTitles ?? undefined,
+        });
+
         if (!canonical) {
           canonical = await prisma.update.upsert({
             where: { canonicalFingerprint: identity.canonicalFingerprint },
@@ -676,7 +706,7 @@ export async function syncSingleServer(
               title,
               description,
               product: inferProductFromTitle(title, detail?.productTitles),
-              architecture: inferArchitectureFromTitle(title),
+              architecture: detectedArchitecture,
               msrcSeverity,
               releaseDate: new Date(releaseDateIso),
               releaseNotesUrl: detail?.releaseNotes ?? null,
@@ -717,6 +747,7 @@ export async function syncSingleServer(
               title,
               description,
               product: inferProductFromTitle(title, detail.productTitles),
+              architecture: detectedArchitecture,
               msrcSeverity,
               releaseNotesUrl: detail.releaseNotes ?? canonical.releaseNotesUrl,
               metadataHash,
@@ -909,7 +940,7 @@ export async function syncSingleServer(
             let failed = 0;
             let pendingReboot = 0;
             let notApplicable = 0;
-            const unknown = 0;
+            let unknown = 0;
 
             const toCreate: Array<{
               serverId: string;
@@ -940,13 +971,14 @@ export async function syncSingleServer(
               const computerId = computerIdByWsusId.get(wsusCompId);
               if (!computerId) continue;
 
-              const mappedStatus = mapInstallationState(st.installationState);
+              const mappedStatus = mapWsusInstallationState(st.installationState);
               if (mappedStatus === "installed") installed++;
               else if (mappedStatus === "installed_pending_reboot") {
                 installed++;
                 pendingReboot++;
               } else if (mappedStatus === "needed") needed++;
               else if (mappedStatus === "failed") failed++;
+              else if (mappedStatus === "unknown") unknown++;
               else notApplicable++;
 
               const prev = existingStatusMap.get(`${computerId}:${su.serverUpdateId}`);
@@ -1167,6 +1199,7 @@ export async function syncSingleServer(
                 ? completedAt
                 : server.lastFullCatalogSyncAt,
             lastSyncStatus: finalStatus === "partial" ? "warning" : "succeeded",
+            lastError: warnings.length > 0 ? warnings[0].slice(0, 300) : null,
             nextScheduledSyncAt,
           },
         }),
@@ -1213,9 +1246,14 @@ export async function syncSingleServer(
         errorMessage: warnings.length > 0 ? warnings[0] : undefined,
       };
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "WSUS synchronization failed";
-      await finalizeFailedSync(server.id, syncRun.id, startedAt, message);
+      const classified = classifyWsusConnectionError(error);
+      await finalizeFailedSync(
+        server.id,
+        syncRun.id,
+        startedAt,
+        classified.message,
+        classified.status
+      );
       return {
         serverId: server.id,
         serverName: server.name,
@@ -1227,7 +1265,7 @@ export async function syncSingleServer(
         updatesSynced,
         statusesSynced,
         snapshotsCreated,
-        errorMessage: message,
+        errorMessage: classified.message,
       };
     }
   });
@@ -1254,7 +1292,8 @@ async function finalizeFailedSync(
   serverId: string,
   syncRunId: string,
   startedAt: Date,
-  errorMessage: string
+  errorMessage: string,
+  connectionStatus = "disconnected"
 ): Promise<void> {
   const completedAt = new Date();
   const durationMs = completedAt.getTime() - startedAt.getTime();
@@ -1263,8 +1302,9 @@ async function finalizeFailedSync(
       prisma.wsusServer.update({
         where: { id: serverId },
         data: {
-          connectionStatus: "disconnected",
+          connectionStatus,
           lastSyncStatus: "failed",
+          lastError: errorMessage.slice(0, 300),
         },
       }),
       prisma.syncRun.update({

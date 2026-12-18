@@ -125,8 +125,10 @@ export async function globalSearch(query: string): Promise<GlobalSearchResult> {
       )
       .slice(0, 6)
       .map((u) => ({
+        canonicalUpdateId: u.canonicalUpdateId,
         kbNumber: u.kbNumber,
         title: u.title,
+        architecture: u.architecture,
         classificationName: u.classificationName,
         serversCount: u.serversCount,
       })),

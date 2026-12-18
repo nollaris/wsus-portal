@@ -35,9 +35,9 @@ export async function POST(request: NextRequest) {
     const server = await repo.createServer(parsed.data);
     return NextResponse.json({ server }, { status: 201 });
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to create WSUS server" },
-      { status: 400 }
-    );
+    const message =
+      error instanceof Error ? error.message : "Failed to create WSUS server";
+    const status = message.toLowerCase().includes("already exists") ? 409 : 400;
+    return NextResponse.json({ error: message }, { status });
   }
 }

@@ -284,10 +284,12 @@ export function UpdatesClient({
       <DataTable
         columns={columns}
         data={filtered}
-        getRowId={(row) => row.kbNumber}
+        getRowId={(row) => row.canonicalUpdateId ?? row.kbNumber}
         initialPageSize={20}
         searchPlaceholder="Search KB number, update title, or product..."
-        onRowClick={(row) => router.push(`/updates/${encodeURIComponent(row.kbNumber)}`)}
+        onRowClick={(row) =>
+          router.push(`/updates/${encodeURIComponent(row.canonicalUpdateId ?? row.kbNumber)}`)
+        }
         toolbar={
           <div className="flex flex-wrap items-center gap-2">
             <Select
@@ -382,6 +384,7 @@ export function UpdatesClient({
                       <SelectItem value="pending">Pending</SelectItem>
                       <SelectItem value="failed">Failed</SelectItem>
                       <SelectItem value="not_applicable">Not Applicable</SelectItem>
+                      <SelectItem value="unknown">Unknown</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

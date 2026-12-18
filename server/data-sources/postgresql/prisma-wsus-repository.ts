@@ -2,13 +2,21 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/server/db/prisma";
 import { generateDemoDataset } from "@/server/data-sources/mock/dataset";
 import {
+  encryptApiKey,
+  validateWsusApiUrl,
+} from "@/server/security/credential-crypto";
+import {
   computeCanonicalUpdateIdentity,
   computeComputerStatusHash,
   computeServerUpdateContentHash,
   computeUpdateMetadataHash,
   normalizeKbNumber,
 } from "@/server/services/canonical-identity";
-import { buildWsusApiBaseUrl, WsusApiClient } from "@/server/wsus-client/client";
+import { buildWsusApiBaseUrl } from "@/server/wsus-client/client";
+import {
+  classifyWsusConnectionError,
+  createWsusClientForServer,
+} from "@/server/wsus-client/factory";
 import { syncSingleServer } from "@/worker/server-sync-engine";
 import {
   nextVersionNumber,
@@ -59,6 +67,8 @@ function mapServer(row: {
   wsusServerGuid: string | null;
   apiBaseUrl: string | null;
   apiKeyEnvRef: string | null;
+  apiKeyEncrypted: string | null;
+  apiKeyVersion: number;
   serverVersion: string;
   description: string;
   location: string;
@@ -68,20 +78,40 @@ function mapServer(row: {
   lastSyncAt: Date | null;
   lastFullCatalogSyncAt: Date | null;
   lastSyncStatus: string;
+  lastError: string | null;
   nextScheduledSyncAt: Date | null;
   syncIntervalHours: number;
   syncIntervalMinutes: number;
+  deletedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }): WsusServerRecord {
   return {
-    ...row,
+    id: row.id,
+    name: row.name,
+    hostname: row.hostname,
+    ipAddress: row.ipAddress,
+    port: row.port,
+    useSsl: row.useSsl,
+    wsusServerGuid: row.wsusServerGuid,
+    apiBaseUrl: row.apiBaseUrl,
+    apiKeyEnvRef: row.apiKeyEnvRef,
+    apiKeyConfigured: Boolean(row.apiKeyEncrypted),
+    apiKeyVersion: row.apiKeyVersion,
+    serverVersion: row.serverVersion,
+    description: row.description,
+    location: row.location,
+    monitoringEnabled: row.monitoringEnabled,
     connectionStatus: row.connectionStatus as ConnectionStatus,
     lastConnectedAt: toIso(row.lastConnectedAt),
     lastSyncAt: toIso(row.lastSyncAt),
     lastFullCatalogSyncAt: toIso(row.lastFullCatalogSyncAt),
     lastSyncStatus: row.lastSyncStatus as ServerSyncState,
+    lastError: row.lastError,
     nextScheduledSyncAt: toIso(row.nextScheduledSyncAt),
+    syncIntervalHours: row.syncIntervalHours,
+    syncIntervalMinutes: row.syncIntervalMinutes,
+    deletedAt: toIso(row.deletedAt),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -150,6 +180,7 @@ function mapServerUpdate(row: {
   updatedAt: Date;
   update: {
     id: string;
+    revisionNumber: number;
     classificationId: string;
     primaryKbNumber: string | null;
     updateGuid: string | null;
@@ -163,6 +194,8 @@ function mapServerUpdate(row: {
 }): UpdateRecord {
   return {
     id: row.id,
+    canonicalUpdateId: row.update.id,
+    revisionNumber: row.update.revisionNumber,
     serverId: row.serverId,
     classificationId: row.update.classificationId,
     externalUpdateId: row.localPatchId,
@@ -279,7 +312,10 @@ export class PrismaWsusRepository implements WsusRepository {
       systemSettings,
     ] = await Promise.all([
       prisma.wsusServer.findMany({
-        where: serverId && serverId !== "all" ? { id: serverId } : undefined,
+        where:
+          serverId && serverId !== "all"
+            ? { id: serverId, deletedAt: null }
+            : { deletedAt: null },
         orderBy: { name: "asc" },
       }),
       prisma.computerGroup.findMany({
@@ -341,6 +377,7 @@ export class PrismaWsusRepository implements WsusRepository {
           update: {
             select: {
               id: true,
+              revisionNumber: true,
               classificationId: true,
               primaryKbNumber: true,
               updateGuid: true,
@@ -423,12 +460,17 @@ export class PrismaWsusRepository implements WsusRepository {
   }
 
   async getServers(): Promise<WsusServerRecord[]> {
-    const rows = await prisma.wsusServer.findMany({ orderBy: { name: "asc" } });
+    const rows = await prisma.wsusServer.findMany({
+      where: { deletedAt: null },
+      orderBy: { name: "asc" },
+    });
     return rows.map(mapServer);
   }
 
   async getServerById(id: string): Promise<WsusServerRecord | null> {
-    const row = await prisma.wsusServer.findUnique({ where: { id } });
+    const row = await prisma.wsusServer.findFirst({
+      where: { id, deletedAt: null },
+    });
     return row ? mapServer(row) : null;
   }
 
@@ -436,25 +478,54 @@ export class PrismaWsusRepository implements WsusRepository {
     const now = new Date();
     const intervalMinutes = input.syncIntervalMinutes ?? 5;
     const nextSync = new Date(now.getTime() + intervalMinutes * 60_000);
-    const scheme = input.useSsl ? "https" : "http";
-    const apiBaseUrl =
-      input.apiBaseUrl ??
-      `${scheme}://${input.ipAddress.trim() || input.hostname.trim()}:${input.port}/wsusapi`;
+    const rawBaseUrl = buildWsusApiBaseUrl({
+      apiBaseUrl: input.apiBaseUrl,
+      hostname: input.hostname.trim(),
+      ipAddress: input.ipAddress.trim(),
+      port: input.port,
+      useSsl: input.useSsl,
+    });
+    const urlCheck = validateWsusApiUrl(rawBaseUrl);
+    if (!urlCheck.valid) {
+      throw new Error(urlCheck.reason);
+    }
+
+    const normalizedName = input.name.trim();
+    const duplicate = await prisma.wsusServer.findFirst({
+      where: {
+        deletedAt: null,
+        OR: [
+          { name: { equals: normalizedName, mode: "insensitive" } },
+          { apiBaseUrl: { equals: urlCheck.normalizedUrl, mode: "insensitive" } },
+        ],
+      },
+      select: { id: true, name: true },
+    });
+    if (duplicate) {
+      throw new Error(
+        `A WSUS server with the same name or API Base URL already exists (${duplicate.name}).`
+      );
+    }
+
+    const trimmedKey = input.apiKey?.trim();
+    const apiKeyEncrypted = trimmedKey ? encryptApiKey(trimmedKey, 1) : null;
 
     const created = await prisma.wsusServer.create({
       data: {
-        name: input.name.trim(),
+        name: normalizedName,
         hostname: input.hostname.trim(),
         ipAddress: input.ipAddress.trim(),
         port: input.port,
         useSsl: input.useSsl,
-        apiBaseUrl,
-        apiKeyEnvRef: input.apiKeyEnvRef ?? "API_KEY",
+        apiBaseUrl: urlCheck.normalizedUrl,
+        apiKeyEnvRef: input.apiKeyEnvRef ?? null,
+        apiKeyEncrypted,
+        apiKeyVersion: 1,
         serverVersion: input.serverVersion.trim(),
         description: input.description.trim(),
         location: input.location.trim(),
         monitoringEnabled: input.monitoringEnabled,
-        connectionStatus: "unknown",
+        connectionStatus: input.monitoringEnabled ? "unknown" : "disabled",
         lastConnectedAt: null,
         lastSyncStatus: "never",
         nextScheduledSyncAt: nextSync,
@@ -466,17 +537,78 @@ export class PrismaWsusRepository implements WsusRepository {
     await this.addActivityLog({
       eventType: "server_connected",
       serverId: created.id,
-      description: `Registered WSUS server ${created.name} (${created.hostname}:${created.port})`,
+      description: `Created WSUS server ${created.name} (${urlCheck.normalizedUrl})`,
       status: "success",
-      details: `Location: ${created.location}; API: ${created.apiBaseUrl ?? "default"}`,
+      details: `Location: ${created.location}; Credentials: ${apiKeyEncrypted ? "encrypted" : "not_configured"}; Enabled: ${created.monitoringEnabled}`,
     });
 
     return mapServer(created);
   }
 
   async updateServer(id: string, input: UpdateWsusServerInput): Promise<WsusServerRecord | null> {
-    const existing = await prisma.wsusServer.findUnique({ where: { id } });
+    const existing = await prisma.wsusServer.findFirst({
+      where: { id, deletedAt: null },
+    });
     if (!existing) return null;
+
+    let nextApiBaseUrl = existing.apiBaseUrl;
+    if (input.apiBaseUrl !== undefined || input.hostname || input.ipAddress || input.port || input.useSsl !== undefined) {
+      const candidateUrl = buildWsusApiBaseUrl({
+        apiBaseUrl: input.apiBaseUrl !== undefined ? input.apiBaseUrl : existing.apiBaseUrl,
+        hostname: (input.hostname ?? existing.hostname).trim(),
+        ipAddress: (input.ipAddress ?? existing.ipAddress).trim(),
+        port: input.port ?? existing.port,
+        useSsl: input.useSsl ?? existing.useSsl,
+      });
+      const check = validateWsusApiUrl(candidateUrl);
+      if (!check.valid) {
+        throw new Error(check.reason);
+      }
+      nextApiBaseUrl = check.normalizedUrl;
+    }
+
+    const nextName = input.name?.trim() ?? existing.name;
+    const duplicate = await prisma.wsusServer.findFirst({
+      where: {
+        id: { not: id },
+        deletedAt: null,
+        OR: [
+          { name: { equals: nextName, mode: "insensitive" } },
+          ...(nextApiBaseUrl
+            ? [{ apiBaseUrl: { equals: nextApiBaseUrl, mode: "insensitive" as const } }]
+            : []),
+        ],
+      },
+      select: { id: true, name: true },
+    });
+    if (duplicate) {
+      throw new Error(
+        `Another WSUS server already uses this name or API Base URL (${duplicate.name}).`
+      );
+    }
+
+    const trimmedNewKey = input.apiKey?.trim();
+    let apiKeyEncrypted = existing.apiKeyEncrypted;
+    let apiKeyVersion = existing.apiKeyVersion;
+    let credentialEvent: string | null = null;
+
+    if (trimmedNewKey) {
+      apiKeyVersion = existing.apiKeyVersion + 1;
+      apiKeyEncrypted = encryptApiKey(trimmedNewKey, apiKeyVersion);
+      credentialEvent = existing.apiKeyEncrypted
+        ? `API key rotated (v${apiKeyVersion})`
+        : "API key configured";
+    } else if (input.clearApiKey === true) {
+      apiKeyEncrypted = null;
+      credentialEvent = "API key cleared";
+    }
+
+    const nextConnectionStatus =
+      input.monitoringEnabled === false
+        ? "disabled"
+        : input.monitoringEnabled === true && existing.connectionStatus === "disabled"
+          ? "unknown"
+          : undefined;
 
     const updated = await prisma.wsusServer.update({
       where: { id },
@@ -486,16 +618,17 @@ export class PrismaWsusRepository implements WsusRepository {
         ipAddress: input.ipAddress?.trim(),
         port: input.port,
         useSsl: input.useSsl,
-        apiBaseUrl: input.apiBaseUrl,
+        apiBaseUrl: nextApiBaseUrl,
         apiKeyEnvRef: input.apiKeyEnvRef,
+        apiKeyEncrypted,
+        apiKeyVersion,
         serverVersion: input.serverVersion?.trim(),
         description: input.description?.trim(),
         location: input.location?.trim(),
         monitoringEnabled: input.monitoringEnabled,
         syncIntervalHours: input.syncIntervalHours,
         syncIntervalMinutes: input.syncIntervalMinutes,
-        connectionStatus:
-          input.monitoringEnabled === false ? "unknown" : undefined,
+        connectionStatus: nextConnectionStatus,
       },
     });
 
@@ -504,21 +637,40 @@ export class PrismaWsusRepository implements WsusRepository {
       serverId: updated.id,
       description: `Updated configuration for WSUS server ${updated.name}`,
       status: "info",
-      details: `Monitoring=${updated.monitoringEnabled ? "Enabled" : "Disabled"}, Port=${updated.port}, SSL=${updated.useSsl}`,
+      details: [
+        `Enabled=${updated.monitoringEnabled}`,
+        `URL=${updated.apiBaseUrl ?? "default"}`,
+        credentialEvent,
+      ]
+        .filter(Boolean)
+        .join("; "),
     });
 
     return mapServer(updated);
   }
 
   async deleteServer(id: string): Promise<boolean> {
-    const existing = await prisma.wsusServer.findUnique({ where: { id } });
+    const existing = await prisma.wsusServer.findFirst({
+      where: { id, deletedAt: null },
+    });
     if (!existing) return false;
 
-    await prisma.wsusServer.delete({ where: { id } });
+    const archivedAt = new Date();
+    // Soft-delete preserves all historical telemetry, computers, updates, and snapshots
+    await prisma.wsusServer.update({
+      where: { id },
+      data: {
+        deletedAt: archivedAt,
+        monitoringEnabled: false,
+        connectionStatus: "disabled",
+        name: `${existing.name}__deleted_${existing.id.slice(0, 8)}`,
+      },
+    });
+
     await this.addActivityLog({
       eventType: "server_disconnected",
-      serverId: null,
-      description: `Removed WSUS server ${existing.name} from monitoring inventory`,
+      serverId: existing.id,
+      description: `Deactivated WSUS server ${existing.name} (historical data preserved)`,
       status: "warning",
       details: `Hostname: ${existing.hostname}`,
     });
@@ -526,7 +678,9 @@ export class PrismaWsusRepository implements WsusRepository {
   }
 
   async testServerConnection(id: string): Promise<TestConnectionResult | null> {
-    const existing = await prisma.wsusServer.findUnique({ where: { id } });
+    const existing = await prisma.wsusServer.findFirst({
+      where: { id, deletedAt: null },
+    });
     if (!existing) return null;
 
     const now = new Date();
@@ -535,41 +689,32 @@ export class PrismaWsusRepository implements WsusRepository {
         success: false,
         latencyMs: 0,
         serverVersion: existing.serverVersion,
-        message: `Monitoring is disabled on ${existing.name}. Enable monitoring before testing connection.`,
+        message: `Server ${existing.name} is disabled. Enable it before testing the connection.`,
         checkedAt: now.toISOString(),
         server: mapServer(existing),
       };
     }
 
-    const baseUrl = buildWsusApiBaseUrl(existing);
-    const apiKeyEnvName = existing.apiKeyEnvRef || "API_KEY";
-    const apiKey = process.env[apiKeyEnvName] ?? process.env.API_KEY ?? "";
-
-    if (!apiKey) {
-      return {
-        success: false,
-        latencyMs: 0,
-        serverVersion: existing.serverVersion,
-        message: `API key environment variable ${apiKeyEnvName} is not configured.`,
-        checkedAt: now.toISOString(),
-        server: mapServer(existing),
-      };
-    }
-
-    const client = new WsusApiClient({ baseUrl, apiKey, timeoutMs: 8000, maxRetries: 1 });
     const started = Date.now();
-
     try {
+      const { client, baseUrl } = createWsusClientForServer(existing, {
+        timeoutMs: 8000,
+        maxRetries: 1,
+      });
       const health = await client.getHealth();
       const latencyMs = Math.max(1, Date.now() - started);
       const success = Boolean(health.bridge.connected);
+      const nextStatus: ConnectionStatus = success ? "connected" : "degraded";
+      const message =
+        health.bridge.message ?? `Connected to ${baseUrl} in ${latencyMs}ms`;
 
       const updated = await prisma.wsusServer.update({
         where: { id },
         data: {
-          connectionStatus: success ? "connected" : "degraded",
+          connectionStatus: nextStatus,
           serverVersion: health.bridge.wsusServerVersion ?? existing.serverVersion,
           lastConnectedAt: success ? now : existing.lastConnectedAt,
+          lastError: success ? null : message.slice(0, 300),
         },
       });
 
@@ -578,45 +723,44 @@ export class PrismaWsusRepository implements WsusRepository {
         serverId: updated.id,
         description: success
           ? `Connection test succeeded for ${updated.name} (${latencyMs}ms)`
-          : `WSUS bridge degraded on ${updated.name}: ${health.bridge.message ?? "disconnected"}`,
+          : `Connection test degraded on ${updated.name}`,
         status: success ? "success" : "warning",
-        details: `${baseUrl}/api/v1/health — ${health.bridge.message ?? health.status ?? ""}`,
+        details: `${baseUrl}/api/v1/health — ${message}`,
       });
 
       return {
         success,
         latencyMs,
         serverVersion: updated.serverVersion,
-        message:
-          health.bridge.message ??
-          `Connected to ${baseUrl} in ${latencyMs}ms`,
+        message,
         checkedAt: now.toISOString(),
         server: mapServer(updated),
       };
     } catch (error) {
       const latencyMs = Math.max(1, Date.now() - started);
-      const errMsg = error instanceof Error ? error.message : "Connection failed";
+      const classified = classifyWsusConnectionError(error);
 
       const updated = await prisma.wsusServer.update({
         where: { id },
         data: {
-          connectionStatus: "disconnected",
+          connectionStatus: classified.status,
+          lastError: classified.message,
         },
       });
 
       await this.addActivityLog({
         eventType: "server_disconnected",
         serverId: updated.id,
-        description: `Connection test failed for ${updated.name} (${latencyMs}ms)`,
+        description: `Connection test failed for ${updated.name} (${classified.status})`,
         status: "error",
-        details: `${baseUrl}/api/v1/health — ${errMsg}`,
+        details: classified.message,
       });
 
       return {
         success: false,
         latencyMs,
         serverVersion: updated.serverVersion,
-        message: errMsg,
+        message: classified.message,
         checkedAt: now.toISOString(),
         server: mapServer(updated),
       };
@@ -736,6 +880,7 @@ export class PrismaWsusRepository implements WsusRepository {
         update: {
           select: {
             id: true,
+            revisionNumber: true,
             classificationId: true,
             primaryKbNumber: true,
             updateGuid: true,
@@ -760,6 +905,7 @@ export class PrismaWsusRepository implements WsusRepository {
         update: {
           select: {
             id: true,
+            revisionNumber: true,
             classificationId: true,
             primaryKbNumber: true,
             updateGuid: true,
@@ -819,6 +965,7 @@ export class PrismaWsusRepository implements WsusRepository {
         update: {
           select: {
             id: true,
+            revisionNumber: true,
             classificationId: true,
             primaryKbNumber: true,
             updateGuid: true,
