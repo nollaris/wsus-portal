@@ -24,11 +24,14 @@ export const wsusServerCreateSchema = z.object({
     .min(1, "Port must be between 1 and 65535")
     .max(65535, "Port must be between 1 and 65535"),
   useSsl: z.boolean(),
+  apiBaseUrl: z.string().trim().url("Enter a valid WSUS API URL").max(256).nullable().optional(),
+  apiKeyEnvRef: z.string().trim().max(64).nullable().optional(),
   serverVersion: z.string().trim().min(2, "Server version is required").max(48),
   description: z.string().trim().max(500),
   location: z.string().trim().min(2, "Location / Site is required").max(120),
   monitoringEnabled: z.boolean(),
   syncIntervalHours: z.coerce.number().int().min(1).max(168),
+  syncIntervalMinutes: z.coerce.number().int().min(1).max(1440).optional(),
 });
 
 export const wsusServerUpdateSchema = wsusServerCreateSchema.partial();

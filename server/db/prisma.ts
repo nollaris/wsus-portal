@@ -15,7 +15,7 @@ const globalForPrisma = globalThis as unknown as {
   pgPool: Pool | undefined;
 };
 
-function createPool(): Pool {
+export function getPgPool(): Pool {
   if (globalForPrisma.pgPool) {
     return globalForPrisma.pgPool;
   }
@@ -23,7 +23,7 @@ function createPool(): Pool {
     connectionString: process.env.DATABASE_URL,
     max: 10,
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 3_000,
+    connectionTimeoutMillis: 5_000,
   });
   if (process.env.NODE_ENV !== "production") {
     globalForPrisma.pgPool = pool;
@@ -32,7 +32,7 @@ function createPool(): Pool {
 }
 
 function createPrismaClient(): PrismaClient {
-  const pool = createPool();
+  const pool = getPgPool();
   const adapter = new PrismaPg(pool);
   return new PrismaClient({ adapter });
 }
@@ -40,7 +40,10 @@ function createPrismaClient(): PrismaClient {
 const cachedPrisma = globalForPrisma.prisma;
 
 export const prisma: PrismaClient =
-  cachedPrisma && "wsusServer" in cachedPrisma && "monitoringSnapshot" in cachedPrisma
+  cachedPrisma &&
+  "wsusServer" in cachedPrisma &&
+  "serverUpdate" in cachedPrisma &&
+  "syncRun" in cachedPrisma
     ? cachedPrisma
     : createPrismaClient();
 

@@ -8,32 +8,42 @@ datasource db {
 }
 
 model WsusServer {
-  id                   String                   @id @default(uuid()) @db.Uuid
-  name                 String                   @unique
-  hostname             String
-  ipAddress            String
-  port                 Int                      @default(8530)
-  useSsl               Boolean                  @default(false)
-  serverVersion        String                   @default("10.0.20348.2110")
-  description          String                   @default("")
-  location             String                   @default("")
-  monitoringEnabled    Boolean                  @default(true)
-  connectionStatus     String                   @default("unknown")
-  lastConnectedAt      DateTime?                @db.Timestamptz(3)
-  lastSyncAt           DateTime?                @db.Timestamptz(3)
-  lastSyncStatus       String                   @default("never")
-  nextScheduledSyncAt  DateTime?                @db.Timestamptz(3)
-  syncIntervalHours    Int                      @default(12)
-  createdAt            DateTime                 @default(now()) @db.Timestamptz(3)
-  updatedAt            DateTime                 @updatedAt @db.Timestamptz(3)
+  id                    String    @id @default(uuid()) @db.Uuid
+  name                  String    @unique
+  hostname              String
+  ipAddress             String
+  port                  Int       @default(8530)
+  useSsl                Boolean   @default(false)
+  wsusServerGuid        String?   @unique
+  apiBaseUrl            String?
+  apiKeyEnvRef          String?   @default("API_KEY")
+  serverVersion         String    @default("10.0.20348.2110")
+  description           String    @default("")
+  location              String    @default("")
+  monitoringEnabled     Boolean   @default(true)
+  connectionStatus      String    @default("unknown")
+  lastConnectedAt       DateTime? @db.Timestamptz(3)
+  lastSyncAt            DateTime? @db.Timestamptz(3)
+  lastFullCatalogSyncAt DateTime? @db.Timestamptz(3)
+  lastSyncStatus        String    @default("never")
+  nextScheduledSyncAt   DateTime? @db.Timestamptz(3)
+  syncIntervalHours     Int       @default(12)
+  syncIntervalMinutes   Int       @default(5)
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
 
-  computerGroups       ComputerGroup[]
-  computers            Computer[]
-  updates              Update[]
-  updateStatuses       ComputerUpdateStatus[]
-  syncHistories        SynchronizationHistory[]
-  monitoringSnapshots  MonitoringSnapshot[]
-  activityLogs         ActivityLog[]
+  computerGroups          ComputerGroup[]
+  computers               Computer[]
+  serverUpdates           ServerUpdate[]
+  updateApprovals         UpdateApproval[]
+  updateStatuses          ComputerUpdateStatus[]
+  syncHistories           SynchronizationHistory[]
+  syncRuns                SyncRun[]
+  monitoringSnapshots     MonitoringSnapshot[]
+  serverUpdateSnapshots   ServerUpdateSnapshot[]
+  computerStatusSnapshots ComputerStatusSnapshot[]
+  updateStatusHistories   UpdateStatusHistory[]
+  activityLogs            ActivityLog[]
 
   @@index([connectionStatus])
   @@index([monitoringEnabled])
@@ -41,137 +51,325 @@ model WsusServer {
 }
 
 model ComputerGroup {
-  id          String     @id @default(uuid()) @db.Uuid
-  serverId    String     @db.Uuid
-  name        String
-  description String     @default("")
-  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  id                String   @id @default(uuid()) @db.Uuid
+  serverId          String   @db.Uuid
+  wsusGroupId       String?
+  parentWsusGroupId String?
+  name              String
+  description       String   @default("")
+  isBuiltIn         Boolean  @default(false)
+  computerCount     Int      @default(0)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
 
-  server      WsusServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  server      WsusServer                @relation(fields: [serverId], references: [id], onDelete: Cascade)
   computers   Computer[]
+  memberships ComputerGroupMembership[]
+  approvals   UpdateApproval[]
 
   @@unique([serverId, name])
+  @@unique([serverId, wsusGroupId])
   @@index([serverId])
 }
 
 model Computer {
-  id                 String                 @id @default(uuid()) @db.Uuid
-  serverId           String                 @db.Uuid
-  groupId            String                 @db.Uuid
-  computerName       String
-  fqdn               String
-  ipAddress          String
-  operatingSystem    String
-  osVersion          String
-  osBuild            String
-  architecture       String                 @default("x64")
-  lastStatusReportAt DateTime?              @db.Timestamptz(3)
-  lastSyncAt         DateTime?              @db.Timestamptz(3)
-  lastContactAt      DateTime?              @db.Timestamptz(3)
-  clientStatus       String                 @default("reporting")
-  rebootRequired     Boolean                @default(false)
-  createdAt          DateTime               @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime               @updatedAt @db.Timestamptz(3)
+  id                  String    @id @default(uuid()) @db.Uuid
+  serverId            String    @db.Uuid
+  groupId             String?   @db.Uuid
+  wsusComputerId      String?
+  computerName        String
+  fqdn                String
+  ipAddress           String
+  operatingSystem     String
+  osVersion           String    @default("")
+  osBuild             String    @default("")
+  architecture        String    @default("x64")
+  hardwareMake        String?
+  hardwareModel       String?
+  clientVersion       String?
+  lastStatusReportAt  DateTime? @db.Timestamptz(3)
+  lastSyncAt          DateTime? @db.Timestamptz(3)
+  lastContactAt       DateTime? @db.Timestamptz(3)
+  lastSyncResult      String?
+  clientStatus        String    @default("reporting")
+  rebootRequired      Boolean   @default(false)
+  installedCount      Int       @default(0)
+  neededCount         Int       @default(0)
+  failedCount         Int       @default(0)
+  isMissingFromSource Boolean   @default(false)
+  missingSince        DateTime? @db.Timestamptz(3)
+  statusHash          String?
+  version             Int       @default(1)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
 
-  server             WsusServer             @relation(fields: [serverId], references: [id], onDelete: Cascade)
-  group              ComputerGroup          @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  updateStatuses     ComputerUpdateStatus[]
-  activityLogs       ActivityLog[]
+  server          WsusServer                @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  group           ComputerGroup?            @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  memberships     ComputerGroupMembership[]
+  updateStatuses  ComputerUpdateStatus[]
+  statusSnapshots ComputerStatusSnapshot[]
+  statusHistories UpdateStatusHistory[]
+  activityLogs    ActivityLog[]
 
   @@unique([serverId, computerName])
+  @@unique([serverId, wsusComputerId])
   @@index([serverId, clientStatus])
   @@index([groupId])
   @@index([operatingSystem])
   @@index([computerName])
   @@index([rebootRequired])
+  @@index([serverId, isMissingFromSource])
+}
+
+model ComputerGroupMembership {
+  id         String   @id @default(uuid()) @db.Uuid
+  computerId String   @db.Uuid
+  groupId    String   @db.Uuid
+  assignedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  computer Computer      @relation(fields: [computerId], references: [id], onDelete: Cascade)
+  group    ComputerGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([computerId, groupId])
+  @@index([groupId])
 }
 
 model UpdateClassification {
-  id          String   @id @default(uuid()) @db.Uuid
-  slug        String   @unique
-  name        String   @unique
-  description String   @default("")
+  id          String  @id @default(uuid()) @db.Uuid
+  wsusGuid    String? @unique
+  slug        String  @unique
+  name        String  @unique
+  description String  @default("")
 
-  updates     Update[]
+  updates Update[]
+}
+
+model UpdateCategory {
+  id           String   @id @default(uuid()) @db.Uuid
+  wsusGuid     String   @unique
+  title        String
+  categoryType String   @default("Product")
+  parentId     String?  @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  parent   UpdateCategory?         @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children UpdateCategory[]        @relation("CategoryHierarchy")
+  mappings UpdateCategoryMapping[]
+
+  @@index([parentId])
+  @@index([title])
 }
 
 model Update {
-  id               String                 @id @default(uuid()) @db.Uuid
-  serverId         String                 @db.Uuid
-  classificationId String                 @db.Uuid
-  externalUpdateId String
-  kbNumber         String
-  title            String
-  product          String
-  architecture     String                 @default("x64")
-  msrcSeverity     String                 @default("Unspecified")
-  releaseDate      DateTime               @db.Timestamptz(3)
-  approvalStatus   String                 @default("not_approved")
-  isSuperseded     Boolean                @default(false)
-  description      String                 @default("")
-  createdAt        DateTime               @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime               @updatedAt @db.Timestamptz(3)
+  id                        String   @id @default(uuid()) @db.Uuid
+  canonicalFingerprint      String   @unique
+  identityStrategy          String   @default("ms_guid_rev")
+  updateGuid                String?
+  revisionNumber            Int      @default(1)
+  classificationId          String   @db.Uuid
+  primaryKbNumber           String?
+  title                     String
+  description               String   @default("")
+  product                   String   @default("Windows")
+  architecture              String   @default("x64")
+  msrcSeverity              String   @default("Unspecified")
+  releaseDate               DateTime @db.Timestamptz(3)
+  releaseNotesUrl           String?
+  isWsusInfrastructure      Boolean  @default(false)
+  requiresLicenseAcceptance Boolean  @default(false)
+  metadataHash              String
+  metadataVersion           Int      @default(1)
+  createdAt                 DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt                 DateTime @updatedAt @db.Timestamptz(3)
 
-  server           WsusServer             @relation(fields: [serverId], references: [id], onDelete: Cascade)
-  classification   UpdateClassification   @relation(fields: [classificationId], references: [id], onDelete: Restrict)
+  classification   UpdateClassification    @relation(fields: [classificationId], references: [id], onDelete: Restrict)
+  serverUpdates    ServerUpdate[]
+  kbArticles       UpdateKbArticle[]
+  categoryMappings UpdateCategoryMapping[]
+  metadataVersions UpdateMetadataVersion[]
   computerStatuses ComputerUpdateStatus[]
 
-  @@unique([serverId, externalUpdateId])
-  @@index([serverId, classificationId])
-  @@index([kbNumber])
-  @@index([approvalStatus])
+  @@index([updateGuid, revisionNumber])
+  @@index([classificationId, releaseDate])
+  @@index([primaryKbNumber])
   @@index([releaseDate])
-  @@index([isSuperseded])
+}
+
+model UpdateKbArticle {
+  id       String @id @default(uuid()) @db.Uuid
+  updateId String @db.Uuid
+  kbNumber String
+
+  update Update @relation(fields: [updateId], references: [id], onDelete: Cascade)
+
+  @@unique([updateId, kbNumber])
+  @@index([kbNumber])
+}
+
+model UpdateCategoryMapping {
+  id         String @id @default(uuid()) @db.Uuid
+  updateId   String @db.Uuid
+  categoryId String @db.Uuid
+
+  update   Update         @relation(fields: [updateId], references: [id], onDelete: Cascade)
+  category UpdateCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([updateId, categoryId])
+  @@index([categoryId])
+}
+
+model UpdateMetadataVersion {
+  id           String   @id @default(uuid()) @db.Uuid
+  updateId     String   @db.Uuid
+  version      Int
+  metadataHash String
+  title        String
+  description  String   @default("")
+  msrcSeverity String
+  capturedAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  update Update @relation(fields: [updateId], references: [id], onDelete: Cascade)
+
+  @@unique([updateId, version])
+  @@index([updateId, capturedAt(sort: Desc)])
+}
+
+model ServerUpdate {
+  id                  String    @id @default(uuid()) @db.Uuid
+  serverId            String    @db.Uuid
+  updateId            String    @db.Uuid
+  localPatchId        String
+  localUpdateGuid     String?
+  localRevisionNumber Int       @default(1)
+  arrivalDate         DateTime? @db.Timestamptz(3)
+  approvalStatus      String    @default("not_approved")
+  isApproved          Boolean   @default(false)
+  isDeclined          Boolean   @default(false)
+  isSuperseded        Boolean   @default(false)
+  hasStaleApprovals   Boolean   @default(false)
+  isMissingFromSource Boolean   @default(false)
+  missingSince        DateTime? @db.Timestamptz(3)
+  installedCount      Int       @default(0)
+  neededCount         Int       @default(0)
+  failedCount         Int       @default(0)
+  pendingRebootCount  Int       @default(0)
+  notApplicableCount  Int       @default(0)
+  unknownCount        Int       @default(0)
+  contentHash         String
+  version             Int       @default(1)
+  firstSeenAt         DateTime  @default(now()) @db.Timestamptz(3)
+  lastSeenAt          DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(3)
+
+  server           WsusServer             @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  update           Update                 @relation(fields: [updateId], references: [id], onDelete: Cascade)
+  approvals        UpdateApproval[]
+  computerStatuses ComputerUpdateStatus[]
+  snapshots        ServerUpdateSnapshot[]
+  statusHistories  UpdateStatusHistory[]
+
+  @@unique([serverId, localPatchId])
+  @@unique([serverId, updateId])
+  @@index([serverId, approvalStatus, isSuperseded])
+  @@index([updateId, serverId])
+  @@index([serverId, isMissingFromSource])
+}
+
+model UpdateApproval {
+  id                String    @id @default(uuid()) @db.Uuid
+  serverId          String    @db.Uuid
+  serverUpdateId    String    @db.Uuid
+  groupId           String?   @db.Uuid
+  wsusApprovalId    String?
+  targetGroupName   String
+  action            String
+  administratorName String?
+  approvedAt        DateTime? @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+
+  server       WsusServer     @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  serverUpdate ServerUpdate   @relation(fields: [serverUpdateId], references: [id], onDelete: Cascade)
+  group        ComputerGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+
+  @@unique([serverUpdateId, targetGroupName])
+  @@index([serverId, serverUpdateId])
 }
 
 model ComputerUpdateStatus {
-  id                 String     @id @default(uuid()) @db.Uuid
-  serverId           String     @db.Uuid
-  computerId         String     @db.Uuid
-  updateId           String     @db.Uuid
+  id                 String    @id @default(uuid()) @db.Uuid
+  serverId           String    @db.Uuid
+  computerId         String    @db.Uuid
+  serverUpdateId     String    @db.Uuid
+  updateId           String    @db.Uuid
   installationStatus String
-  installedAt        DateTime?  @db.Timestamptz(3)
-  lastAttemptAt      DateTime?  @db.Timestamptz(3)
+  installedAt        DateTime? @db.Timestamptz(3)
+  lastAttemptAt      DateTime? @db.Timestamptz(3)
   errorCode          String?
   errorMessage       String?
-  updatedAt          DateTime   @updatedAt @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(3)
 
-  server             WsusServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
-  computer           Computer   @relation(fields: [computerId], references: [id], onDelete: Cascade)
-  update             Update     @relation(fields: [updateId], references: [id], onDelete: Cascade)
+  server       WsusServer   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  computer     Computer     @relation(fields: [computerId], references: [id], onDelete: Cascade)
+  serverUpdate ServerUpdate @relation(fields: [serverUpdateId], references: [id], onDelete: Cascade)
+  update       Update       @relation(fields: [updateId], references: [id], onDelete: Cascade)
 
-  @@unique([computerId, updateId])
+  @@unique([computerId, serverUpdateId])
   @@index([serverId, installationStatus])
-  @@index([computerId, installationStatus])
+  @@index([serverUpdateId, installationStatus])
   @@index([updateId, installationStatus])
+  @@index([computerId, installationStatus])
 }
 
 model SynchronizationHistory {
-  id              String     @id @default(uuid()) @db.Uuid
-  serverId        String     @db.Uuid
-  startedAt       DateTime   @db.Timestamptz(3)
-  completedAt     DateTime?  @db.Timestamptz(3)
-  durationSeconds Int        @default(0)
+  id              String    @id @default(uuid()) @db.Uuid
+  serverId        String    @db.Uuid
+  externalSyncId  String?
+  startedAt       DateTime  @db.Timestamptz(3)
+  completedAt     DateTime? @db.Timestamptz(3)
+  durationSeconds Int       @default(0)
   status          String
-  triggerType     String     @default("scheduled")
-  updatesReceived Int        @default(0)
-  newUpdates      Int        @default(0)
-  revisedUpdates  Int        @default(0)
-  expiredUpdates  Int        @default(0)
+  triggerType     String    @default("scheduled")
+  source          String?
+  updatesReceived Int       @default(0)
+  newUpdates      Int       @default(0)
+  revisedUpdates  Int       @default(0)
+  expiredUpdates  Int       @default(0)
   errorCode       String?
   errorMessage    String?
 
-  server          WsusServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  server WsusServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
 
+  @@unique([serverId, externalSyncId])
   @@index([serverId, startedAt])
   @@index([status])
   @@index([startedAt])
 }
 
+model SyncRun {
+  id               String    @id @default(uuid()) @db.Uuid
+  serverId         String    @db.Uuid
+  syncMode         String    @default("incremental")
+  status           String
+  startedAt        DateTime  @default(now()) @db.Timestamptz(3)
+  completedAt      DateTime? @db.Timestamptz(3)
+  durationMs       Int       @default(0)
+  computersSynced  Int       @default(0)
+  updatesSynced    Int       @default(0)
+  statusesSynced   Int       @default(0)
+  snapshotsCreated Int       @default(0)
+  errorMessage     String?
+  metadata         Json?
+
+  server WsusServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([serverId, startedAt(sort: Desc)])
+  @@index([status, startedAt(sort: Desc)])
+}
+
 model MonitoringSnapshot {
-  id                  String     @id @default(uuid()) @db.Uuid
-  serverId            String     @db.Uuid
-  snapshotDate        DateTime   @db.Timestamptz(3)
+  id                  String   @id @default(uuid()) @db.Uuid
+  serverId            String   @db.Uuid
+  snapshotDate        DateTime @db.Timestamptz(3)
   totalClients        Int
   reportingClients    Int
   notReportingClients Int
@@ -180,25 +378,90 @@ model MonitoringSnapshot {
   failedUpdates       Int
   complianceRate      Float
 
-  server              WsusServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  server WsusServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
 
   @@unique([serverId, snapshotDate])
   @@index([serverId, snapshotDate])
   @@index([snapshotDate])
 }
 
+model ServerUpdateSnapshot {
+  id                 String   @id @default(uuid()) @db.Uuid
+  serverId           String   @db.Uuid
+  serverUpdateId     String   @db.Uuid
+  version            Int
+  contentHash        String
+  approvalStatus     String
+  isDeclined         Boolean
+  isSuperseded       Boolean
+  installedCount     Int
+  neededCount        Int
+  failedCount        Int
+  pendingRebootCount Int
+  notApplicableCount Int
+  capturedAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  server       WsusServer   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  serverUpdate ServerUpdate @relation(fields: [serverUpdateId], references: [id], onDelete: Cascade)
+
+  @@unique([serverUpdateId, version])
+  @@index([serverId, capturedAt(sort: Desc)])
+  @@index([serverUpdateId, capturedAt(sort: Desc)])
+}
+
+model ComputerStatusSnapshot {
+  id              String   @id @default(uuid()) @db.Uuid
+  serverId        String   @db.Uuid
+  computerId      String   @db.Uuid
+  version         Int
+  statusHash      String
+  clientStatus    String
+  rebootRequired  Boolean
+  operatingSystem String
+  ipAddress       String
+  installedCount  Int
+  neededCount     Int
+  failedCount     Int
+  capturedAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  server   WsusServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  computer Computer   @relation(fields: [computerId], references: [id], onDelete: Cascade)
+
+  @@unique([computerId, version])
+  @@index([serverId, capturedAt(sort: Desc)])
+}
+
+model UpdateStatusHistory {
+  id             String   @id @default(uuid()) @db.Uuid
+  serverId       String   @db.Uuid
+  computerId     String   @db.Uuid
+  serverUpdateId String   @db.Uuid
+  previousStatus String?
+  newStatus      String
+  errorCode      String?
+  changedAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  server       WsusServer   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  computer     Computer     @relation(fields: [computerId], references: [id], onDelete: Cascade)
+  serverUpdate ServerUpdate @relation(fields: [serverUpdateId], references: [id], onDelete: Cascade)
+
+  @@index([serverId, changedAt(sort: Desc)])
+  @@index([computerId, changedAt(sort: Desc)])
+  @@index([serverUpdateId, changedAt(sort: Desc)])
+}
+
 model ActivityLog {
-  id          String      @id @default(uuid()) @db.Uuid
-  timestamp   DateTime    @default(now()) @db.Timestamptz(3)
+  id          String   @id @default(uuid()) @db.Uuid
+  timestamp   DateTime @default(now()) @db.Timestamptz(3)
   eventType   String
-  serverId    String?     @db.Uuid
-  computerId  String?     @db.Uuid
+  serverId    String?  @db.Uuid
+  computerId  String?  @db.Uuid
   description String
   status      String
   details     String?
 
-  server      WsusServer? @relation(fields: [serverId], references: [id], onDelete: SetNull)
-  computer    Computer?   @relation(fields: [computerId], references: [id], onDelete: SetNull)
+  server   WsusServer? @relation(fields: [serverId], references: [id], onDelete: SetNull)
+  computer Computer?   @relation(fields: [computerId], references: [id], onDelete: SetNull)
 
   @@index([timestamp])
   @@index([serverId, timestamp])

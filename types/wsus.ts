@@ -68,6 +68,9 @@ export interface WsusServerRecord {
   ipAddress: string;
   port: number;
   useSsl: boolean;
+  wsusServerGuid?: string | null;
+  apiBaseUrl?: string | null;
+  apiKeyEnvRef?: string | null;
   serverVersion: string;
   description: string;
   location: string;
@@ -75,9 +78,11 @@ export interface WsusServerRecord {
   connectionStatus: ConnectionStatus;
   lastConnectedAt: string | null;
   lastSyncAt: string | null;
+  lastFullCatalogSyncAt?: string | null;
   lastSyncStatus: ServerSyncState;
   nextScheduledSyncAt: string | null;
   syncIntervalHours: number;
+  syncIntervalMinutes?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -526,11 +531,14 @@ export interface CreateWsusServerInput {
   ipAddress: string;
   port: number;
   useSsl: boolean;
+  apiBaseUrl?: string | null;
+  apiKeyEnvRef?: string | null;
   serverVersion: string;
   description: string;
   location: string;
   monitoringEnabled: boolean;
   syncIntervalHours: number;
+  syncIntervalMinutes?: number;
 }
 
 export type UpdateWsusServerInput = Partial<CreateWsusServerInput>;

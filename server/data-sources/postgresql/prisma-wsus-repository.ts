@@ -1,6 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/server/db/prisma";
 import { generateDemoDataset } from "@/server/data-sources/mock/dataset";
+import {
+  computeCanonicalUpdateIdentity,
+  computeComputerStatusHash,
+  computeServerUpdateContentHash,
+  computeUpdateMetadataHash,
+  normalizeKbNumber,
+} from "@/server/services/canonical-identity";
+import { buildWsusApiBaseUrl, WsusApiClient } from "@/server/wsus-client/client";
+import { syncSingleServer } from "@/worker/server-sync-engine";
+import {
+  nextVersionNumber,
+  recordServerUpdateSnapshotIfChanged,
+} from "@/worker/snapshot-manager";
 import type {
   ActivityEventType,
   ActivityLogRecord,
@@ -43,6 +56,9 @@ function mapServer(row: {
   ipAddress: string;
   port: number;
   useSsl: boolean;
+  wsusServerGuid: string | null;
+  apiBaseUrl: string | null;
+  apiKeyEnvRef: string | null;
   serverVersion: string;
   description: string;
   location: string;
@@ -50,9 +66,11 @@ function mapServer(row: {
   connectionStatus: string;
   lastConnectedAt: Date | null;
   lastSyncAt: Date | null;
+  lastFullCatalogSyncAt: Date | null;
   lastSyncStatus: string;
   nextScheduledSyncAt: Date | null;
   syncIntervalHours: number;
+  syncIntervalMinutes: number;
   createdAt: Date;
   updatedAt: Date;
 }): WsusServerRecord {
@@ -61,6 +79,7 @@ function mapServer(row: {
     connectionStatus: row.connectionStatus as ConnectionStatus,
     lastConnectedAt: toIso(row.lastConnectedAt),
     lastSyncAt: toIso(row.lastSyncAt),
+    lastFullCatalogSyncAt: toIso(row.lastFullCatalogSyncAt),
     lastSyncStatus: row.lastSyncStatus as ServerSyncState,
     nextScheduledSyncAt: toIso(row.nextScheduledSyncAt),
     createdAt: row.createdAt.toISOString(),
@@ -68,59 +87,95 @@ function mapServer(row: {
   };
 }
 
-function mapComputer(row: {
-  id: string;
-  serverId: string;
-  groupId: string;
-  computerName: string;
-  fqdn: string;
-  ipAddress: string;
-  operatingSystem: string;
-  osVersion: string;
-  osBuild: string;
-  architecture: string;
-  lastStatusReportAt: Date | null;
-  lastSyncAt: Date | null;
-  lastContactAt: Date | null;
-  clientStatus: string;
-  rebootRequired: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}): ComputerRecord {
+function mapComputer(
+  row: {
+    id: string;
+    serverId: string;
+    groupId: string | null;
+    computerName: string;
+    fqdn: string;
+    ipAddress: string;
+    operatingSystem: string;
+    osVersion: string;
+    osBuild: string;
+    architecture: string;
+    lastStatusReportAt: Date | null;
+    lastSyncAt: Date | null;
+    lastContactAt: Date | null;
+    clientStatus: string;
+    rebootRequired: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+  },
+  fallbackGroupByServer?: Map<string, string>
+): ComputerRecord {
   return {
-    ...row,
-    clientStatus: row.clientStatus as ClientStatus,
+    id: row.id,
+    serverId: row.serverId,
+    groupId: row.groupId ?? fallbackGroupByServer?.get(row.serverId) ?? "",
+    computerName: row.computerName,
+    fqdn: row.fqdn,
+    ipAddress: row.ipAddress,
+    operatingSystem: row.operatingSystem,
+    osVersion: row.osVersion,
+    osBuild: row.osBuild,
+    architecture: row.architecture,
     lastStatusReportAt: toIso(row.lastStatusReportAt),
     lastSyncAt: toIso(row.lastSyncAt),
     lastContactAt: toIso(row.lastContactAt),
+    clientStatus: row.clientStatus as ClientStatus,
+    rebootRequired: row.rebootRequired,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
 }
 
-function mapUpdate(row: {
+function deriveDisplayKbKey(update: {
+  id: string;
+  primaryKbNumber: string | null;
+  updateGuid: string | null;
+}): string {
+  if (update.primaryKbNumber) return update.primaryKbNumber;
+  if (update.updateGuid) return `NO-KB-${update.updateGuid.slice(0, 8).toUpperCase()}`;
+  return `UPD-${update.id.slice(0, 8).toUpperCase()}`;
+}
+
+function mapServerUpdate(row: {
   id: string;
   serverId: string;
-  classificationId: string;
-  externalUpdateId: string;
-  kbNumber: string;
-  title: string;
-  product: string;
-  architecture: string;
-  msrcSeverity: string;
-  releaseDate: Date;
+  localPatchId: string;
   approvalStatus: string;
   isSuperseded: boolean;
-  description: string;
-  createdAt: Date;
+  firstSeenAt: Date;
   updatedAt: Date;
+  update: {
+    id: string;
+    classificationId: string;
+    primaryKbNumber: string | null;
+    updateGuid: string | null;
+    title: string;
+    product: string;
+    architecture: string;
+    msrcSeverity: string;
+    releaseDate: Date;
+    description: string;
+  };
 }): UpdateRecord {
   return {
-    ...row,
-    msrcSeverity: row.msrcSeverity as MsrcSeverity,
-    releaseDate: row.releaseDate.toISOString(),
+    id: row.id,
+    serverId: row.serverId,
+    classificationId: row.update.classificationId,
+    externalUpdateId: row.localPatchId,
+    kbNumber: deriveDisplayKbKey(row.update),
+    title: row.update.title,
+    product: row.update.product,
+    architecture: row.update.architecture,
+    msrcSeverity: row.update.msrcSeverity as MsrcSeverity,
+    releaseDate: row.update.releaseDate.toISOString(),
     approvalStatus: row.approvalStatus as ApprovalStatus,
-    createdAt: row.createdAt.toISOString(),
+    isSuperseded: row.isSuperseded,
+    description: row.update.description,
+    createdAt: row.firstSeenAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -129,7 +184,7 @@ function mapStatus(row: {
   id: string;
   serverId: string;
   computerId: string;
-  updateId: string;
+  serverUpdateId: string;
   installationStatus: string;
   installedAt: Date | null;
   lastAttemptAt: Date | null;
@@ -138,10 +193,15 @@ function mapStatus(row: {
   updatedAt: Date;
 }): ComputerUpdateStatusRecord {
   return {
-    ...row,
+    id: row.id,
+    serverId: row.serverId,
+    computerId: row.computerId,
+    updateId: row.serverUpdateId,
     installationStatus: row.installationStatus as InstallationStatus,
     installedAt: toIso(row.installedAt),
     lastAttemptAt: toIso(row.lastAttemptAt),
+    errorCode: row.errorCode,
+    errorMessage: row.errorMessage,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -162,11 +222,19 @@ function mapSync(row: {
   errorMessage: string | null;
 }): SynchronizationHistoryRecord {
   return {
-    ...row,
+    id: row.id,
+    serverId: row.serverId,
     startedAt: row.startedAt.toISOString(),
     completedAt: toIso(row.completedAt),
+    durationSeconds: row.durationSeconds,
     status: row.status as SyncStatus,
     triggerType: row.triggerType === "manual" ? "manual" : "scheduled",
+    updatesReceived: row.updatesReceived,
+    newUpdates: row.newUpdates,
+    revisedUpdates: row.revisedUpdates,
+    expiredUpdates: row.expiredUpdates,
+    errorCode: row.errorCode,
+    errorMessage: row.errorMessage,
   };
 }
 
@@ -181,10 +249,14 @@ function mapActivity(row: {
   details: string | null;
 }): ActivityLogRecord {
   return {
-    ...row,
+    id: row.id,
     timestamp: row.timestamp.toISOString(),
     eventType: row.eventType as ActivityEventType,
+    serverId: row.serverId,
+    computerId: row.computerId,
+    description: row.description,
     status: row.status as ActivityStatus,
+    details: row.details,
   };
 }
 
@@ -199,7 +271,7 @@ export class PrismaWsusRepository implements WsusRepository {
       computerGroups,
       computers,
       classifications,
-      updates,
+      serverUpdates,
       computerUpdateStatuses,
       syncHistories,
       monitoringSnapshots,
@@ -213,24 +285,95 @@ export class PrismaWsusRepository implements WsusRepository {
       prisma.computerGroup.findMany({
         where: serverFilter,
         orderBy: { name: "asc" },
+        select: {
+          id: true,
+          serverId: true,
+          name: true,
+          description: true,
+          createdAt: true,
+        },
       }),
       prisma.computer.findMany({
-        where: serverFilter,
+        where: { ...serverFilter, isMissingFromSource: false },
         orderBy: { computerName: "asc" },
+        select: {
+          id: true,
+          serverId: true,
+          groupId: true,
+          computerName: true,
+          fqdn: true,
+          ipAddress: true,
+          operatingSystem: true,
+          osVersion: true,
+          osBuild: true,
+          architecture: true,
+          lastStatusReportAt: true,
+          lastSyncAt: true,
+          lastContactAt: true,
+          clientStatus: true,
+          rebootRequired: true,
+          createdAt: true,
+          updatedAt: true,
+        },
       }),
       prisma.updateClassification.findMany({
         orderBy: { name: "asc" },
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          description: true,
+        },
       }),
-      prisma.update.findMany({
-        where: serverFilter,
-        orderBy: { releaseDate: "desc" },
+      prisma.serverUpdate.findMany({
+        where: {
+          ...serverFilter,
+          isMissingFromSource: false,
+        },
+        select: {
+          id: true,
+          serverId: true,
+          localPatchId: true,
+          approvalStatus: true,
+          isSuperseded: true,
+          firstSeenAt: true,
+          updatedAt: true,
+          update: {
+            select: {
+              id: true,
+              classificationId: true,
+              primaryKbNumber: true,
+              updateGuid: true,
+              title: true,
+              product: true,
+              architecture: true,
+              msrcSeverity: true,
+              releaseDate: true,
+              description: true,
+            },
+          },
+        },
+        orderBy: { update: { releaseDate: "desc" } },
       }),
       prisma.computerUpdateStatus.findMany({
         where: serverFilter,
+        select: {
+          id: true,
+          serverId: true,
+          computerId: true,
+          serverUpdateId: true,
+          installationStatus: true,
+          installedAt: true,
+          lastAttemptAt: true,
+          errorCode: true,
+          errorMessage: true,
+          updatedAt: true,
+        },
       }),
       prisma.synchronizationHistory.findMany({
         where: serverFilter,
         orderBy: { startedAt: "desc" },
+        take: 300,
       }),
       prisma.monitoringSnapshot.findMany({
         where: serverFilter,
@@ -249,15 +392,22 @@ export class PrismaWsusRepository implements WsusRepository {
       }),
     ]);
 
+    const fallbackGroupByServer = new Map<string, string>();
+    for (const g of computerGroups) {
+      if (!fallbackGroupByServer.has(g.serverId) || g.name === "All Computers") {
+        fallbackGroupByServer.set(g.serverId, g.id);
+      }
+    }
+
     return {
       servers: servers.map(mapServer),
       computerGroups: computerGroups.map((g) => ({
         ...g,
         createdAt: g.createdAt.toISOString(),
       })),
-      computers: computers.map(mapComputer),
+      computers: computers.map((c) => mapComputer(c, fallbackGroupByServer)),
       classifications,
-      updates: updates.map(mapUpdate),
+      updates: serverUpdates.map(mapServerUpdate),
       computerUpdateStatuses: computerUpdateStatuses.map(mapStatus),
       syncHistories: syncHistories.map(mapSync),
       monitoringSnapshots: monitoringSnapshots.map((ms) => ({
@@ -284,7 +434,12 @@ export class PrismaWsusRepository implements WsusRepository {
 
   async createServer(input: CreateWsusServerInput): Promise<WsusServerRecord> {
     const now = new Date();
-    const nextSync = new Date(now.getTime() + input.syncIntervalHours * 3_600_000);
+    const intervalMinutes = input.syncIntervalMinutes ?? 5;
+    const nextSync = new Date(now.getTime() + intervalMinutes * 60_000);
+    const scheme = input.useSsl ? "https" : "http";
+    const apiBaseUrl =
+      input.apiBaseUrl ??
+      `${scheme}://${input.ipAddress.trim() || input.hostname.trim()}:${input.port}/wsusapi`;
 
     const created = await prisma.wsusServer.create({
       data: {
@@ -293,24 +448,19 @@ export class PrismaWsusRepository implements WsusRepository {
         ipAddress: input.ipAddress.trim(),
         port: input.port,
         useSsl: input.useSsl,
+        apiBaseUrl,
+        apiKeyEnvRef: input.apiKeyEnvRef ?? "API_KEY",
         serverVersion: input.serverVersion.trim(),
         description: input.description.trim(),
         location: input.location.trim(),
         monitoringEnabled: input.monitoringEnabled,
-        connectionStatus: input.monitoringEnabled ? "connected" : "unknown",
-        lastConnectedAt: input.monitoringEnabled ? now : null,
+        connectionStatus: "unknown",
+        lastConnectedAt: null,
         lastSyncStatus: "never",
         nextScheduledSyncAt: nextSync,
         syncIntervalHours: input.syncIntervalHours,
+        syncIntervalMinutes: intervalMinutes,
       },
-    });
-
-    await prisma.computerGroup.createMany({
-      data: ["All Computers", "Production Servers", "Workstations"].map((name) => ({
-        serverId: created.id,
-        name,
-        description: `Default WSUS group (${name})`,
-      })),
     });
 
     await this.addActivityLog({
@@ -318,7 +468,7 @@ export class PrismaWsusRepository implements WsusRepository {
       serverId: created.id,
       description: `Registered WSUS server ${created.name} (${created.hostname}:${created.port})`,
       status: "success",
-      details: `Location: ${created.location}; SSL: ${created.useSsl ? "Yes" : "No"}`,
+      details: `Location: ${created.location}; API: ${created.apiBaseUrl ?? "default"}`,
     });
 
     return mapServer(created);
@@ -336,17 +486,16 @@ export class PrismaWsusRepository implements WsusRepository {
         ipAddress: input.ipAddress?.trim(),
         port: input.port,
         useSsl: input.useSsl,
+        apiBaseUrl: input.apiBaseUrl,
+        apiKeyEnvRef: input.apiKeyEnvRef,
         serverVersion: input.serverVersion?.trim(),
         description: input.description?.trim(),
         location: input.location?.trim(),
         monitoringEnabled: input.monitoringEnabled,
         syncIntervalHours: input.syncIntervalHours,
+        syncIntervalMinutes: input.syncIntervalMinutes,
         connectionStatus:
-          input.monitoringEnabled === false
-            ? "unknown"
-            : input.monitoringEnabled === true && existing.connectionStatus === "unknown"
-              ? "connected"
-              : undefined,
+          input.monitoringEnabled === false ? "unknown" : undefined,
       },
     });
 
@@ -392,90 +541,127 @@ export class PrismaWsusRepository implements WsusRepository {
       };
     }
 
-    const isUnreachable =
-      existing.hostname.toLowerCase().includes("offline") ||
-      existing.connectionStatus === "disconnected";
-    const latencyMs = isUnreachable ? 3000 : existing.useSsl ? 26 : 39;
-    const success = !isUnreachable;
+    const baseUrl = buildWsusApiBaseUrl(existing);
+    const apiKeyEnvName = existing.apiKeyEnvRef || "API_KEY";
+    const apiKey = process.env[apiKeyEnvName] ?? process.env.API_KEY ?? "";
 
-    const updated = await prisma.wsusServer.update({
-      where: { id },
-      data: {
-        connectionStatus: success ? "connected" : "disconnected",
-        lastConnectedAt: success ? now : existing.lastConnectedAt,
-      },
-    });
+    if (!apiKey) {
+      return {
+        success: false,
+        latencyMs: 0,
+        serverVersion: existing.serverVersion,
+        message: `API key environment variable ${apiKeyEnvName} is not configured.`,
+        checkedAt: now.toISOString(),
+        server: mapServer(existing),
+      };
+    }
 
-    await this.addActivityLog({
-      eventType: success ? "server_connected" : "server_disconnected",
-      serverId: updated.id,
-      description: success
-        ? `Connection test succeeded for ${updated.name} (${latencyMs}ms)`
-        : `Connection test failed for ${updated.name} (timeout)`,
-      status: success ? "success" : "error",
-      details: `Endpoint ${updated.useSsl ? "https" : "http"}://${updated.hostname}:${updated.port}/ApiRemoting30`,
-    });
+    const client = new WsusApiClient({ baseUrl, apiKey, timeoutMs: 8000, maxRetries: 1 });
+    const started = Date.now();
 
-    return {
-      success,
-      latencyMs,
-      serverVersion: updated.serverVersion,
-      message: success
-        ? `Connected to ${updated.hostname}:${updated.port} (${updated.useSsl ? "TLS" : "HTTP"}) in ${latencyMs}ms`
-        : `Unable to reach ${updated.hostname}:${updated.port} within timeout window`,
-      checkedAt: now.toISOString(),
-      server: mapServer(updated),
-    };
+    try {
+      const health = await client.getHealth();
+      const latencyMs = Math.max(1, Date.now() - started);
+      const success = Boolean(health.bridge.connected);
+
+      const updated = await prisma.wsusServer.update({
+        where: { id },
+        data: {
+          connectionStatus: success ? "connected" : "degraded",
+          serverVersion: health.bridge.wsusServerVersion ?? existing.serverVersion,
+          lastConnectedAt: success ? now : existing.lastConnectedAt,
+        },
+      });
+
+      await this.addActivityLog({
+        eventType: success ? "server_connected" : "server_disconnected",
+        serverId: updated.id,
+        description: success
+          ? `Connection test succeeded for ${updated.name} (${latencyMs}ms)`
+          : `WSUS bridge degraded on ${updated.name}: ${health.bridge.message ?? "disconnected"}`,
+        status: success ? "success" : "warning",
+        details: `${baseUrl}/api/v1/health — ${health.bridge.message ?? health.status ?? ""}`,
+      });
+
+      return {
+        success,
+        latencyMs,
+        serverVersion: updated.serverVersion,
+        message:
+          health.bridge.message ??
+          `Connected to ${baseUrl} in ${latencyMs}ms`,
+        checkedAt: now.toISOString(),
+        server: mapServer(updated),
+      };
+    } catch (error) {
+      const latencyMs = Math.max(1, Date.now() - started);
+      const errMsg = error instanceof Error ? error.message : "Connection failed";
+
+      const updated = await prisma.wsusServer.update({
+        where: { id },
+        data: {
+          connectionStatus: "disconnected",
+        },
+      });
+
+      await this.addActivityLog({
+        eventType: "server_disconnected",
+        serverId: updated.id,
+        description: `Connection test failed for ${updated.name} (${latencyMs}ms)`,
+        status: "error",
+        details: `${baseUrl}/api/v1/health — ${errMsg}`,
+      });
+
+      return {
+        success: false,
+        latencyMs,
+        serverVersion: updated.serverVersion,
+        message: errMsg,
+        checkedAt: now.toISOString(),
+        server: mapServer(updated),
+      };
+    }
   }
 
   async triggerServerSync(id: string): Promise<TriggerSyncResult | null> {
     const server = await prisma.wsusServer.findUnique({ where: { id } });
     if (!server) return null;
 
-    const startedAt = new Date();
-    const durationSeconds = 94;
-    const completedAt = new Date(startedAt.getTime() + durationSeconds * 1000);
-    const nextSync = new Date(
-      completedAt.getTime() + server.syncIntervalHours * 3_600_000
-    );
+    const syncOutcome = await syncSingleServer(id, { mode: "manual" });
+    const [latestServer, latestHistory] = await Promise.all([
+      prisma.wsusServer.findUniqueOrThrow({ where: { id } }),
+      prisma.synchronizationHistory.findFirst({
+        where: { serverId: id },
+        orderBy: { startedAt: "desc" },
+      }),
+    ]);
 
-    const syncRow = await prisma.synchronizationHistory.create({
-      data: {
-        serverId: server.id,
-        startedAt,
-        completedAt,
-        durationSeconds,
-        status: "succeeded",
-        triggerType: "manual",
-        updatesReceived: 24,
-        newUpdates: 4,
-        revisedUpdates: 11,
-        expiredUpdates: 2,
-      },
-    });
-
-    const updatedServer = await prisma.wsusServer.update({
-      where: { id: server.id },
-      data: {
-        connectionStatus: "connected",
-        lastConnectedAt: completedAt,
-        lastSyncAt: completedAt,
-        lastSyncStatus: "succeeded",
-        nextScheduledSyncAt: nextSync,
-      },
-    });
-
-    await this.addActivityLog({
-      eventType: "sync_completed",
-      serverId: server.id,
-      description: `Manual synchronization completed on ${server.name}`,
-      status: "success",
-      details: `Received 24 updates (4 new, 11 revised, 2 expired) in ${durationSeconds}s.`,
-    });
+    const syncRecord: SynchronizationHistoryRecord = latestHistory
+      ? mapSync(latestHistory)
+      : {
+          id: syncOutcome.syncRunId ?? randomUUID(),
+          serverId: id,
+          startedAt: new Date(Date.now() - syncOutcome.durationMs).toISOString(),
+          completedAt: new Date().toISOString(),
+          durationSeconds: Math.round(syncOutcome.durationMs / 1000),
+          status:
+            syncOutcome.status === "failed"
+              ? "failed"
+              : syncOutcome.status === "partial"
+                ? "warning"
+                : "succeeded",
+          triggerType: "manual",
+          updatesReceived: syncOutcome.updatesSynced,
+          newUpdates: 0,
+          revisedUpdates: syncOutcome.updatesSynced,
+          expiredUpdates: 0,
+          errorCode: null,
+          errorMessage: syncOutcome.errorMessage ?? null,
+        };
 
     return {
-      syncRecord: mapSync(syncRow),
-      server: mapServer(updatedServer),
+      syncRecord,
+      server: mapServer(latestServer),
     };
   }
 
@@ -483,16 +669,26 @@ export class PrismaWsusRepository implements WsusRepository {
     const rows = await prisma.computerGroup.findMany({
       where: serverId && serverId !== "all" ? { serverId } : undefined,
       orderBy: { name: "asc" },
+      select: {
+        id: true,
+        serverId: true,
+        name: true,
+        description: true,
+        createdAt: true,
+      },
     });
     return rows.map((g) => ({ ...g, createdAt: g.createdAt.toISOString() }));
   }
 
   async getComputers(serverId?: string): Promise<ComputerRecord[]> {
     const rows = await prisma.computer.findMany({
-      where: serverId && serverId !== "all" ? { serverId } : undefined,
+      where: {
+        ...(serverId && serverId !== "all" ? { serverId } : {}),
+        isMissingFromSource: false,
+      },
       orderBy: { computerName: "asc" },
     });
-    return rows.map(mapComputer);
+    return rows.map((c) => mapComputer(c));
   }
 
   async getComputerById(id: string): Promise<ComputerRecord | null> {
@@ -507,58 +703,168 @@ export class PrismaWsusRepository implements WsusRepository {
   }): Promise<ComputerUpdateStatusRecord[]> {
     const rows = await prisma.computerUpdateStatus.findMany({
       where: {
-        serverId: filters?.serverId && filters.serverId !== "all" ? filters.serverId : undefined,
+        serverId:
+          filters?.serverId && filters.serverId !== "all"
+            ? filters.serverId
+            : undefined,
         computerId: filters?.computerId,
-        updateId: filters?.updateId,
+        serverUpdateId: filters?.updateId,
       },
     });
     return rows.map(mapStatus);
   }
 
   async getClassifications(): Promise<UpdateClassificationRecord[]> {
-    return prisma.updateClassification.findMany({ orderBy: { name: "asc" } });
+    return prisma.updateClassification.findMany({
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        description: true,
+      },
+    });
   }
 
   async getUpdates(serverId?: string): Promise<UpdateRecord[]> {
-    const rows = await prisma.update.findMany({
-      where: serverId && serverId !== "all" ? { serverId } : undefined,
-      orderBy: { releaseDate: "desc" },
+    const rows = await prisma.serverUpdate.findMany({
+      where: {
+        ...(serverId && serverId !== "all" ? { serverId } : {}),
+        isMissingFromSource: false,
+      },
+      include: {
+        update: {
+          select: {
+            id: true,
+            classificationId: true,
+            primaryKbNumber: true,
+            updateGuid: true,
+            title: true,
+            product: true,
+            architecture: true,
+            msrcSeverity: true,
+            releaseDate: true,
+            description: true,
+          },
+        },
+      },
+      orderBy: { update: { releaseDate: "desc" } },
     });
-    return rows.map(mapUpdate);
+    return rows.map(mapServerUpdate);
   }
 
   async getUpdateById(id: string): Promise<UpdateRecord | null> {
-    const row = await prisma.update.findUnique({ where: { id } });
-    return row ? mapUpdate(row) : null;
+    const row = await prisma.serverUpdate.findUnique({
+      where: { id },
+      include: {
+        update: {
+          select: {
+            id: true,
+            classificationId: true,
+            primaryKbNumber: true,
+            updateGuid: true,
+            title: true,
+            product: true,
+            architecture: true,
+            msrcSeverity: true,
+            releaseDate: true,
+            description: true,
+          },
+        },
+      },
+    });
+    return row ? mapServerUpdate(row) : null;
   }
 
   async updateApprovalStatus(
     id: string,
     approvalStatus: ApprovalStatus
   ): Promise<UpdateRecord | null> {
-    const existing = await prisma.update.findUnique({ where: { id } });
+    const existing = await prisma.serverUpdate.findUnique({
+      where: { id },
+      include: { update: true },
+    });
     if (!existing) return null;
 
-    const updated = await prisma.update.update({
+    const isApproved = approvalStatus === "approved";
+    const isDeclined = approvalStatus === "declined";
+    const newContentHash = computeServerUpdateContentHash({
+      approvalStatus,
+      isDeclined,
+      isSuperseded: existing.isSuperseded,
+      hasStaleApprovals: existing.hasStaleApprovals,
+      installedCount: existing.installedCount,
+      neededCount: existing.neededCount,
+      failedCount: existing.failedCount,
+      pendingRebootCount: existing.pendingRebootCount,
+      notApplicableCount: existing.notApplicableCount,
+      unknownCount: existing.unknownCount,
+    });
+    const nextVer = nextVersionNumber(
+      existing.version,
+      existing.contentHash,
+      newContentHash
+    );
+
+    const updated = await prisma.serverUpdate.update({
       where: { id },
-      data: { approvalStatus },
+      data: {
+        approvalStatus,
+        isApproved,
+        isDeclined,
+        contentHash: newContentHash,
+        version: nextVer,
+      },
+      include: {
+        update: {
+          select: {
+            id: true,
+            classificationId: true,
+            primaryKbNumber: true,
+            updateGuid: true,
+            title: true,
+            product: true,
+            architecture: true,
+            msrcSeverity: true,
+            releaseDate: true,
+            description: true,
+          },
+        },
+      },
+    });
+
+    await recordServerUpdateSnapshotIfChanged({
+      serverId: updated.serverId,
+      serverUpdateId: updated.id,
+      currentVersion: nextVer,
+      previousContentHash: existing.contentHash,
+      newContentHash,
+      approvalStatus,
+      isDeclined,
+      isSuperseded: updated.isSuperseded,
+      installedCount: updated.installedCount,
+      neededCount: updated.neededCount,
+      failedCount: updated.failedCount,
+      pendingRebootCount: updated.pendingRebootCount,
+      notApplicableCount: updated.notApplicableCount,
     });
 
     await this.addActivityLog({
       eventType: "configuration_changed",
       serverId: updated.serverId,
-      description: `Changed approval status of ${updated.kbNumber} to ${approvalStatus.replace("_", " ")}`,
+      description: `Changed approval status of ${deriveDisplayKbKey(updated.update)} to ${approvalStatus.replace("_", " ")}`,
       status: "info",
-      details: updated.title,
+      details: updated.update.title,
     });
 
-    return mapUpdate(updated);
+    return mapServerUpdate(updated);
   }
 
   async getSyncHistories(serverId?: string): Promise<SynchronizationHistoryRecord[]> {
     const rows = await prisma.synchronizationHistory.findMany({
       where: serverId && serverId !== "all" ? { serverId } : undefined,
       orderBy: { startedAt: "desc" },
+      take: 300,
     });
     return rows.map(mapSync);
   }
@@ -638,11 +944,21 @@ export class PrismaWsusRepository implements WsusRepository {
   async resetDemoData(): Promise<void> {
     const dataset = generateDemoDataset();
     await prisma.$transaction(async (tx) => {
+      await tx.updateStatusHistory.deleteMany();
+      await tx.serverUpdateSnapshot.deleteMany();
+      await tx.computerStatusSnapshot.deleteMany();
+      await tx.updateMetadataVersion.deleteMany();
+      await tx.updateApproval.deleteMany();
+      await tx.computerGroupMembership.deleteMany();
       await tx.activityLog.deleteMany();
       await tx.computerUpdateStatus.deleteMany();
       await tx.synchronizationHistory.deleteMany();
+      await tx.syncRun.deleteMany();
       await tx.monitoringSnapshot.deleteMany();
       await tx.computer.deleteMany();
+      await tx.serverUpdate.deleteMany();
+      await tx.updateKbArticle.deleteMany();
+      await tx.updateCategoryMapping.deleteMany();
       await tx.update.deleteMany();
       await tx.computerGroup.deleteMany();
       await tx.updateClassification.deleteMany();
@@ -652,10 +968,25 @@ export class PrismaWsusRepository implements WsusRepository {
       await tx.updateClassification.createMany({ data: dataset.classifications });
       await tx.wsusServer.createMany({
         data: dataset.servers.map((s) => ({
-          ...s,
+          id: s.id,
+          name: s.name,
+          hostname: s.hostname,
+          ipAddress: s.ipAddress,
+          port: s.port,
+          useSsl: s.useSsl,
+          serverVersion: s.serverVersion,
+          description: s.description,
+          location: s.location,
+          monitoringEnabled: s.monitoringEnabled,
+          connectionStatus: s.connectionStatus,
           lastConnectedAt: s.lastConnectedAt ? new Date(s.lastConnectedAt) : null,
           lastSyncAt: s.lastSyncAt ? new Date(s.lastSyncAt) : null,
-          nextScheduledSyncAt: s.nextScheduledSyncAt ? new Date(s.nextScheduledSyncAt) : null,
+          lastSyncStatus: s.lastSyncStatus,
+          nextScheduledSyncAt: s.nextScheduledSyncAt
+            ? new Date(s.nextScheduledSyncAt)
+            : null,
+          syncIntervalHours: s.syncIntervalHours,
+          syncIntervalMinutes: 5,
           createdAt: new Date(s.createdAt),
           updatedAt: new Date(s.updatedAt),
         })),
@@ -672,30 +1003,132 @@ export class PrismaWsusRepository implements WsusRepository {
           lastStatusReportAt: c.lastStatusReportAt ? new Date(c.lastStatusReportAt) : null,
           lastSyncAt: c.lastSyncAt ? new Date(c.lastSyncAt) : null,
           lastContactAt: c.lastContactAt ? new Date(c.lastContactAt) : null,
+          statusHash: computeComputerStatusHash({
+            clientStatus: c.clientStatus,
+            rebootRequired: c.rebootRequired,
+            operatingSystem: c.operatingSystem,
+            ipAddress: c.ipAddress,
+            installedCount: 0,
+            neededCount: 0,
+            failedCount: 0,
+            groupIds: [c.groupId],
+          }),
           createdAt: new Date(c.createdAt),
           updatedAt: new Date(c.updatedAt),
         })),
       });
-      await tx.update.createMany({
-        data: dataset.updates.map((u) => ({
-          ...u,
-          releaseDate: new Date(u.releaseDate),
-          createdAt: new Date(u.createdAt),
-          updatedAt: new Date(u.updatedAt),
+      await tx.computerGroupMembership.createMany({
+        data: dataset.computers.map((c) => ({
+          computerId: c.id,
+          groupId: c.groupId,
         })),
+        skipDuplicates: true,
       });
+
+      const canonicalByFp = new Map<string, string>();
+      const serverUpdateToCanonical = new Map<string, string>();
+
+      for (const u of dataset.updates) {
+        const kb = normalizeKbNumber(u.kbNumber);
+        const identity = computeCanonicalUpdateIdentity({
+          serverId: u.serverId,
+          localPatchId: u.externalUpdateId,
+          updateGuid: u.externalUpdateId,
+          revisionNumber: 1,
+        });
+        let canonicalId = canonicalByFp.get(identity.canonicalFingerprint);
+        if (!canonicalId) {
+          const metaHash = computeUpdateMetadataHash({
+            title: u.title,
+            description: u.description,
+            classificationId: u.classificationId,
+            msrcSeverity: u.msrcSeverity,
+            releaseDateIso: u.releaseDate,
+            kbNumbers: kb ? [kb] : [],
+          });
+          const created = await tx.update.create({
+            data: {
+              canonicalFingerprint: identity.canonicalFingerprint,
+              identityStrategy: identity.identityStrategy,
+              updateGuid: identity.updateGuid,
+              revisionNumber: identity.revisionNumber,
+              classificationId: u.classificationId,
+              primaryKbNumber: kb || null,
+              title: u.title,
+              description: u.description,
+              product: u.product,
+              architecture: u.architecture,
+              msrcSeverity: u.msrcSeverity,
+              releaseDate: new Date(u.releaseDate),
+              metadataHash: metaHash,
+              metadataVersion: 1,
+              createdAt: new Date(u.createdAt),
+              updatedAt: new Date(u.updatedAt),
+            },
+          });
+          canonicalId = created.id;
+          canonicalByFp.set(identity.canonicalFingerprint, canonicalId);
+          if (kb) {
+            await tx.updateKbArticle.create({
+              data: { updateId: canonicalId, kbNumber: kb },
+            });
+          }
+        }
+
+        const contentHash = computeServerUpdateContentHash({
+          approvalStatus: u.approvalStatus,
+          isDeclined: u.approvalStatus === "declined",
+          isSuperseded: u.isSuperseded,
+          hasStaleApprovals: false,
+          installedCount: 0,
+          neededCount: 0,
+          failedCount: 0,
+          pendingRebootCount: 0,
+          notApplicableCount: 0,
+          unknownCount: 0,
+        });
+
+        await tx.serverUpdate.create({
+          data: {
+            id: u.id,
+            serverId: u.serverId,
+            updateId: canonicalId,
+            localPatchId: u.externalUpdateId,
+            localUpdateGuid: identity.updateGuid,
+            localRevisionNumber: 1,
+            approvalStatus: u.approvalStatus,
+            isApproved: u.approvalStatus === "approved",
+            isDeclined: u.approvalStatus === "declined",
+            isSuperseded: u.isSuperseded,
+            contentHash,
+            version: 1,
+            firstSeenAt: new Date(u.createdAt),
+            updatedAt: new Date(u.updatedAt),
+          },
+        });
+        serverUpdateToCanonical.set(u.id, canonicalId);
+      }
+
       const chunkSize = 500;
       for (let i = 0; i < dataset.computerUpdateStatuses.length; i += chunkSize) {
         const slice = dataset.computerUpdateStatuses.slice(i, i + chunkSize);
         await tx.computerUpdateStatus.createMany({
           data: slice.map((st) => ({
-            ...st,
+            id: st.id,
+            serverId: st.serverId,
+            computerId: st.computerId,
+            serverUpdateId: st.updateId,
+            updateId: serverUpdateToCanonical.get(st.updateId) ?? st.updateId,
+            installationStatus: st.installationStatus,
             installedAt: st.installedAt ? new Date(st.installedAt) : null,
             lastAttemptAt: st.lastAttemptAt ? new Date(st.lastAttemptAt) : null,
+            errorCode: st.errorCode,
+            errorMessage: st.errorMessage,
             updatedAt: new Date(st.updatedAt),
           })),
         });
       }
+
       await tx.synchronizationHistory.createMany({
         data: dataset.syncHistories.map((sh) => ({
           ...sh,
